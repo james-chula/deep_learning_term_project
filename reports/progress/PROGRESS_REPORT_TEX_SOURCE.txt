@@ -1,0 +1,168 @@
+\documentclass[9pt,a4paper]{extarticle}
+\usepackage[a4paper,top=11mm,bottom=11mm,left=12mm,right=12mm,includefoot]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,microtype,xcolor,enumitem,hyperref,caption}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\hypersetup{colorlinks=true,urlcolor=blue!55!black,linkcolor=black}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2.2pt}
+\setlength{\tabcolsep}{3.2pt}
+\renewcommand{\arraystretch}{1.04}
+\setlist{nosep,leftmargin=4mm}
+\captionsetup{font=footnotesize,labelfont=bf,skip=2pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+
+\newcommand{\tightsection}[1]{\vspace{2pt}\section*{#1}\vspace{-3pt}}
+
+\newcommand{\evidencebox}[1]{\noindent\colorbox{blue!6}{\parbox{0.975\linewidth}{\footnotesize #1}}}
+\pagestyle{plain}
+\begin{document}
+\begin{center}
+{\Large\bfseries Blood Cell Classification with ResNet-18: Progress Report}\\[-1pt]
+\small \textbf{Course:} 2102666 Fundamentals of Deep Learning and Applications \quad
+\textbf{Team:} Kaung Min Khant (6872011721); Padamyar Khin (6872054721)\\
+\textbf{Route:} A --- Track 1, image classification by transfer learning \quad
+\textbf{Status:} 14 November 2026 \quad \textbf{Submission:} 16 November 2026, 13:00 Asia/Bangkok
+\end{center}
+\vspace{-5pt}
+
+\tightsection{1. Problem and milestone status}
+We classify color microscope images into eight BloodMNIST blood-cell categories. The intended users are learners and researchers studying transfer learning under limited labels; a wrong prediction can confuse morphologically similar cells, so this pilot is \textbf{not a clinical diagnostic system}. We prioritize macro-F1, per-class precision/recall, and one-vs-rest (OvR) ROC-AUC rather than accuracy alone.
+
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.29\linewidth}p{.22\linewidth}Y@{}}
+\toprule
+\textbf{Progress requirement} & \textbf{Status on 14 Nov 2026} & \textbf{Evidence / gap}\\ \midrule
+Data loaded and fixed split with counts & Complete & Official 11,959/1,712/3,421 train/validation/test split; fixed 1\% manifest (120 images)\\
+Two baselines with numbers & Complete at 1\% & Majority and frozen ResNet-18 linear probe\\
+First deep result and curves & Complete at 1\% & Full fine-tuning; two learning-curve figures\\
+Proposal feedback: 1\% versus 100\% & \textbf{Incomplete / main risk} & Only 1\% is complete; no 100\% result is claimed\\
+Test protection & Complete for current runs & Validation only; artifacts record \texttt{test\_evaluated: false}\\ \bottomrule
+\end{tabularx}
+
+\normalsize
+
+\tightsection{2. Data, licence, split, and methods}
+BloodMNIST (MedMNIST v2) contains 17,092 RGB images derived from the peripheral blood-cell image collection of Acevedo et al. [1,2]. MedMNIST states that BloodMNIST is distributed under \textbf{CC BY 4.0}, permitting reuse with attribution [3]. We retain the official split: 11,959 training, 1,712 validation, and 3,421 locked test images. The active workflow loads only training and validation data. Official $28\times28$ images are resized once to $224\times224$. A versioned, class-stratified 1\% training manifest contains 120 images selected with seed 2026.
+
+\begin{minipage}[t]{.53\linewidth}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+\textbf{Class} & \textbf{Full train n (\%)} & \textbf{1\% n (\%)} & \textbf{Val. n (\%)}\\ \midrule
+Basophil & 852 (7.12) & 9 (7.50) & 122 (7.13)\\
+Eosinophil & 2,181 (18.24) & 22 (18.33) & 312 (18.22)\\
+Erythroblast & 1,085 (9.07) & 11 (9.17) & 155 (9.05)\\
+Immature granulocytes & 2,026 (16.94) & 20 (16.67) & 290 (16.94)\\
+Lymphocyte & 849 (7.10) & 9 (7.50) & 122 (7.13)\\
+Monocyte & 993 (8.30) & 10 (8.33) & 143 (8.35)\\
+Neutrophil & 2,330 (19.48) & 23 (19.17) & 333 (19.45)\\
+Platelet & 1,643 (13.74) & 16 (13.33) & 235 (13.73)\\ \midrule
+\textbf{Total} & \textbf{11,959} & \textbf{120} & \textbf{1,712}\\ \bottomrule
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{.445\linewidth}
+\footnotesize
+The trivial baseline predicts the selected-training majority class (neutrophil). The simple baseline freezes an ImageNet-pretrained ResNet-18 and trains its eight-class linear head. The first deep model fine-tunes all parameters of the same pretrained architecture. ResNet-18 is a standard, affordable Track 1 transfer-learning backbone; cross-entropy matches the mutually exclusive labels.
+
+All neural pilots use 10 epochs, batch size 64, learning rate 0.001, weight decay 0.0001, image size 224, and seed 2026. Checkpoints are selected only by validation macro-F1.
+\end{minipage}
+
+
+\newpage
+\tightsection{3. First validation results}
+All metrics use the same 1,712-image validation set; prevalence appears above and beside the class metrics. These are \textbf{single-seed pilot results}, not mean-and-spread estimates.
+
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}
+\toprule
+\textbf{Method (fixed 1\% train)} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Macro OvR AUC} & \textbf{Best epoch} & \textbf{CPU runtime}\\ \midrule
+Majority class & 0.1945 & 0.0407 & 0.5000 & --- & 6.5 s\\
+Frozen ResNet-18 linear probe & 0.3458 & 0.2357 & 0.6894 & 10 & 31.4 min\\
+ResNet-18 full fine-tuning & \textbf{0.7477} & \textbf{0.6975} & \textbf{0.9695} & 10 & 30.1 min\\ \bottomrule
+\end{tabularx}
+
+\normalsize
+
+For this fixed subset and seed, fine-tuning improves macro-F1 by 0.4618 over the frozen probe and by 0.6568 over the majority baseline. This supports continued study of representation adaptation under scarce labels, but it does \textbf{not} establish a general advantage: the 100\% arm, random initialization, independent learning-rate selection, and seed spread are unfinished. Because both learned models selected epoch 10, the configured horizon may also truncate further improvement.
+
+\begin{minipage}[t]{.47\linewidth}
+\footnotesize
+\textbf{Fine-tuned validation class metrics.} Prevalence is support / 1,712.
+
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+\textbf{Class} & \textbf{Prevalence} & \textbf{Precision} & \textbf{Recall}\\ \midrule
+Basophil & 122 (7.13\%) & 0.4667 & 0.8033\\
+Eosinophil & 312 (18.22\%) & 0.7281 & 0.9872\\
+Erythroblast & 155 (9.05\%) & 0.8675 & 0.8452\\
+Immature granulocytes & 290 (16.94\%) & 0.7456 & 0.2931\\
+Lymphocyte & 122 (7.13\%) & 0.8649 & 0.2623\\
+Monocyte & 143 (8.35\%) & 0.4979 & 0.8252\\
+Neutrophil & 333 (19.45\%) & 0.9109 & 0.8288\\
+Platelet & 235 (13.73\%) & 0.9789 & 0.9872\\ \bottomrule
+\end{tabularx}
+\footnotesize
+Recall varies sharply: lymphocytes (0.2623) and immature granulocytes (0.2931) are frequently missed, despite high recall for eosinophils and platelets (both about 0.987). Aggregate accuracy masks this disparity; confusion-matrix/error analysis is needed before final claims.
+\end{minipage}\hfill
+\begin{minipage}[t]{.515\linewidth}
+\centering
+\includegraphics[width=\linewidth]{assets/linear_probe_learning_curves.png}
+\captionof{figure}{Frozen linear-probe curves (10 epochs). Validation macro-F1 selects the checkpoint.}
+\vspace{3pt}
+\includegraphics[width=\linewidth]{assets/finetune_learning_curves.png}
+\captionof{figure}{Full fine-tuning curves (10 epochs). Validation macro-F1 selects the checkpoint.}
+\end{minipage}
+
+\tightsection{4. Proposal-to-progress changes}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{.25\linewidth}p{.36\linewidth}Y@{}}
+\toprule
+\textbf{Proposal / feedback item} & \textbf{Completed or changed} & \textbf{Reason / consequence}\\ \midrule
+Limited-data transfer question & Fixed stratified 1\% manifest created; 100\% retained as comparator & Implements feedback, but missing 100\% is the principal report risk\\
+20 epochs, batch size 32 & Pilot uses 10 epochs, batch size 64 & First numbers within compute; final fair matrix must lock one reviewed budget\\
+Free Colab T4 & Current evidence ran on CPU & Valid pilot metrics, but no T4 reproducibility or under-two-hour evidence\\
+Test read once after choices freeze & Provider has no active test-loading path & Validation-only; no test result exists\\ \bottomrule
+\end{tabularx}
+
+
+\newpage
+\tightsection{5. Blockers, recovery, reproducibility, and remaining plan}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}p{.30\linewidth}p{.22\linewidth}Y@{}}
+\toprule
+\textbf{Blocker / risk} & \textbf{Owner} & \textbf{Dated recovery action}\\ \midrule
+\textbf{100\% arm absent (main instructor-feedback risk)} & Training Engineer; Project Lead verifies & By \textbf{23 Nov 2026}, run 100\% linear probe, full fine-tuning, and random-init arms on the same validation protocol\\
+CPU rather than planned Colab T4 & Project Lead coordinates & By \textbf{23 Nov 2026}, rerun pinned configs on confirmed T4 and record device/runtime provenance\\
+One seed; no spread & Training Engineer / Experiment Coordinator & By \textbf{30 Nov 2026}, complete at least three seeds for main-table arms; report mean and spread\\
+LR fairness, random-init, augmentation incomplete & Experiment Coordinator & By \textbf{30 Nov 2026}, finish equal-budget LR selection and best-method augmentation ablation before model freeze\\
+Final test still locked & Project Lead alone authorizes & After choices freeze by \textbf{30 Nov 2026}, permit one final test reading; otherwise report validation only\\ \bottomrule
+\end{tabularx}
+
+\normalsize
+
+\evidencebox{\textbf{Reproducibility box.} All three batch IDs (\texttt{majority-1pct}, \texttt{linear-probe-1pct}, \texttt{finetune-1pct}) succeeded at source commit \texttt{8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3}. Evidence records CPU; Python 3.13.18; PyTorch 2.14.1+cpu; torchvision 0.29.1+cpu; MedMNIST 3.0.2; ImageNet-1K V1 weights; seed 2026; and \texttt{test\_evaluated: false}. SHA-256: audit manifest \nolinkurl{a3c2898bfbd24e3c1867724cd8ad52cfdd8f7768771b18cc345ea4f11389d76f}; source archive \nolinkurl{062023e186f537e26b3c21ea3b2614ddfc475e8a14825dfd20663bbb7e37bddc}; fixed subset \nolinkurl{11d34a47d4a048a954b3ade270e5abda003f181237b24d34e07fe974ef9c035d}; batch results \nolinkurl{abe803605171d9552c60f16a1af2d4e8908995c4f41a4d9c9819077b969244f6}. Evidence: \texttt{artifacts/progress\_1pct/}; figures: \texttt{reports/progress/assets/}.}
+
+\textbf{Responsible use and AI declaration.} BloodMNIST is used for attributed educational research under CC BY 4.0 [3]. The model must not guide diagnosis or patient care: class-specific misses could disproportionately affect cases resembling lymphocytes or immature granulocytes, and this curated benchmark does not establish clinical validity. Generative-AI assistants were used for code/documentation review and drafting support; the team remains responsible for checking code, provenance, calculations, citations, and every reported claim. No AI-generated or copied experiment result is included.
+
+\footnotesize
+\begin{tabularx}{\linewidth}{@{}p{.24\linewidth}Y@{}}
+\toprule
+\textbf{Absolute date} & \textbf{Remaining work / completion criterion}\\ \midrule
+\textbf{16 Nov 2026, 13:00} & Submit this 2--3-page report with verified counts, baseline/deep numbers, curves, limitations, and explicit 100\% gap\\
+\textbf{23 Nov 2026} & Complete 1\%/100\% controlled arms on T4 with unique config IDs and explicit failed-run reporting; start multi-seed runs\\
+\textbf{30 Nov 2026} & Finish three-seed mean/spread and augmentation ablation; error analysis; freeze choices; only then seek one test authorization\\
+\textbf{7 Dec 2026} & Submit final report/repository and demonstrate the pinned headline model\\ \bottomrule
+\end{tabularx}
+
+\tightsection{References}
+\scriptsize\noindent [1] J. Yang et al., ""MedMNIST v2---A large-scale lightweight benchmark for 2D and 3D biomedical image classification,'' \\textit{Scientific Data}, 10, 41, 2023.\par
+
+\noindent [2] A. Acevedo et al., ""A dataset of microscopic peripheral blood cell images for development of automatic recognition systems,'' \textit{Data in Brief}, 30, 105474, 2020.\par
+
+\noindent [3] MedMNIST, ","MedMNIST dataset licence,'' GitHub repository README, accessed 14 November 2026, \url{https://github.com/MedMNIST/MedMNIST}.
+\end{document}

@@ -1,0 +1,139 @@
+                    Blood Cell Classiﬁcation with ResNet-18
+                                                   Progress Report
+                            Course: 2102666 Fundamentals of Deep Learning and Applications
+                          Team: Kaung Min Khant (6872011721) Padamyar Khin (6872054721)
+                         Route: A — Track 1 (transfer learning) Report date: 14 November 2026
+                             Submission deadline: 16 November 2026, 13:00 (Asia/Bangkok)
+
+1. Problem, metrics, and milestone status
+We classify color microscope images into eight BloodMNIST blood-cell categories. Macro-F1 gives each class equal
+inﬂuence and therefore limits domination by prevalent classes. Per-class precision and recall distinguish false-
+positive burden from missed cells and expose class-speciﬁc weaknesses hidden by an aggregate score. One-vs-rest
+ROC-AUC evaluates multiclass score ranking across thresholds, while accuracy remains an intuitive secondary
+summary but is not interpreted alone because the class distribution is imbalanced.
+Milestone item                       Status at 14 Nov              Evidence or gap
+Fixed split and counts               Complete                      Oﬃcial 11,959/1,712/3,421 train/validation/test split; ﬁxed
+                                                                   1% manifest (120 images)
+Two numbered baselines               Complete at 1% and            Majority class and frozen ResNet-18 linear probe
+                                     100%
+First deep result and curves         Complete                      Full ﬁne-tuning at both data scales; 1% learning curves
+                                                                   shown
+Feedback: compare 1% with 100%       Complete                      Matching validation comparison, seed 2026; test remains
+                                                                   locked
+Test protection                      Complete for these runs       Validation only; artifacts record test_evaluated: false
+
+2. Data, licence, split, and methods
+BloodMNIST (MedMNIST v2) contains 17,092 RGB images derived from the peripheral blood-cell collection of
+Acevedo et al. [1,2]. MedMNIST distributes BloodMNIST under CC BY 4.0, allowing reuse with attribution [3].
+We retain the oﬃcial split: 11,959 training, 1,712 validation, and 3,421 locked test images. The active workﬂow loads
+only training and validation data. Oﬃcial 28 × 28 images are resized once to 224 × 224. A versioned, class-stratiﬁed
+1% training manifest contains 120 images selected with seed 2026.
+Class                                                                           Train n (%) 1% n (%) Validation n (%)
+Basophil                                                                            852 (7.12)     9 (7.50)          122 (7.13)
+Eosinophil                                                                       2,181 (18.24)   22 (18.33)         312 (18.22)
+Erythroblast                                                                      1,085 (9.07)    11 (9.17)          155 (9.05)
+Immature granulocytes                                                            2,026 (16.94)   20 (16.67)         290 (16.94)
+Lymphocyte                                                                          849 (7.10)     9 (7.50)          122 (7.13)
+Monocyte                                                                            993 (8.30)    10 (8.33)          143 (8.35)
+Neutrophil                                                                       2,330 (19.48)   23 (19.17)         333 (19.45)
+Platelet                                                                         1,643 (13.74)   16 (13.33)         235 (13.73)
+Total                                                                                 11,959           120               1,712
+The trivial baseline predicts the selected-training majority class (neutrophil). The simple baseline freezes an ImageNet-
+pretrained ResNet-18 and trains its eight-class linear head. The ﬁrst deep model ﬁne-tunes all parameters of the same
+pretrained backbone. Cross-entropy matches the mutually exclusive labels. The 1% neural pilots use 10 epochs, batch
+size 64, learning rate 0.001, weight decay 0.0001, image size 224, and seed 2026. The veriﬁed 100% trained models
+likewise use seed 2026 and 10 epochs. Validation macro-F1 alone selects checkpoints; both trained 100% models select
+epoch 10.
+
+
+
+
+                                                               1
+3. Validation results: 1% versus 100%
+All numbers below are validation-only on the same 1,712-image oﬃcial validation split, with seed 2026. The 1%
+condition trains on the ﬁxed 120-image manifest; the 100% condition trains on all 11,959 training images. Results are
+single-seed observations, not mean-and-spread estimates. The test split was locked and not loaded.
+Train data      Method                                                        Acc. Macro-F1 OvR AUC Best epoch
+1%              Majority class                                              0.1945       0.0407           0.5000        —
+1%              Frozen ResNet-18 probe                                      0.3458       0.2357           0.6894        10
+1%              ResNet-18 full ﬁne-tuning                                   0.7477       0.6975           0.9695        10
+100%            Majority class                                               0.1945      0.0407        0.5000           —
+100%            Frozen ResNet-18 probe                                       0.8709      0.8510        0.9850           10
+100%            ResNet-18 full ﬁne-tuning                                   0.9749      0.9735        0.9993            10
+Using all training images raises macro-F1 from 0.2357 to 0.8510 for the frozen probe and from 0.6975 to 0.9735 for full
+ﬁne-tuning. At both scales, ﬁne-tuning is strongest among the evaluated methods. These results support the value of
+additional labelled data and representation adaptation for this ﬁxed seed, but do not establish seed-robust superiority.
+Random initialization, independent learning-rate selection, and multi-seed spread remain unﬁnished. Epoch 10 is
+selected for every trained model, so a longer-horizon check is still warranted.
+
+                        1% ﬁne-tuned validation class metrics (prevalence = support / 1,712)
+
+                    Class                   Prev. Prec. Recall      Class        Prev. Prec. Recall
+                    Basophil               7.13%   .4667   .8033    Lymphocyte 7.13%     .8649    .2623
+                    Eosinophil            18.22%   .7281   .9872    Monocyte    8.35%    .4979    .8252
+                    Erythroblast           9.05%   .8675   .8452    Neutrophil 19.45%    .9109    .8288
+                    Immature granulocytes 16.94%   .7456   .2931    Platelet   13.73%    .9789    .9872
+
+
+Recall varies sharply: lymphocytes (0.2623) and immature granulocytes (0.2931) are frequently missed, while eosinophils and
+platelets reach about 0.987. Aggregate accuracy masks this disparity; confusion-matrix and error analysis are needed before
+ﬁnal claims.
+
+
+
+
+                      Figure 1: 1% frozen-probe curves; validation macro-F1 selects the checkpoint.
+
+
+
+
+                       Figure 2: 1% ﬁne-tuning curves; validation macro-F1 selects the checkpoint.
+
+
+
+
+                                                            2
+4. Limitations, blockers, and dated recovery actions
+Every reported result uses one seed. No test result exists: the test split remains locked until validation decisions are frozen and
+the Project Lead authorizes one ﬁnal evaluation.
+5. Changes Since Proposal
+The ﬁxed, stratiﬁed 1% manifest and the matching 100% comparator now implement the requested data-scale comparison. For
+the initial validated comparison, trained pilots use 10 epochs rather than the proposed 20; the 1% pilots also use batch size 64
+rather than 32. The test split remains locked as proposed.
+Blocker or risk                          Owner                        Recovery action
+One seed; no spread                      Training Engineer;           By 30 Nov 2026: complete at least three seeds for
+                                         Experiment Coordinator       main-table arms; report mean and spread
+Random-init, LR fairness,                Experiment Coordinator       By 30 Nov 2026: complete equal-budget comparisons
+augmentation incomplete                                               and best-method augmentation ablation before model
+                                                                      freeze
+Epoch-10 boundary selections             Training Engineer            By 30 Nov 2026: check a justiﬁed longer horizon
+                                                                      without consulting test data
+Final test remains locked                Project Lead alone           After choices freeze by 30 Nov 2026: permit one ﬁnal
+                                         authorizes                   test reading; otherwise report validation only
+
+6. Remaining plan
+Absolute date                  Completion criterion
+16 Nov 2026, 13:00             Submit this 2–3-page report with veriﬁed counts, 1%–100% validation comparison, curves, and
+                               limitations
+23 Nov 2026                    Complete random-init comparison and start multi-seed runs
+30 Nov 2026                    Finish three-seed mean/spread, augmentation ablation, and error analysis; freeze choices; only
+                               then seek one test authorization
+7 Dec 2026                     Submit ﬁnal report and repository; demonstrate the pinned headline model
+
+7. Responsible use and AI declaration
+BloodMNIST is used for attributed educational research under CC BY 4.0 [3]. Generative-AI assistants supported
+code/documentation review and drafting; the team remains responsible for checking code, provenance, calculations, cita-
+tions, and all claims. No AI-generated or copied experiment result is included.
+References
+[1] J. Yang et al., “MedMNIST v2—A large-scale lightweight benchmark for 2D and 3D biomedical image classiﬁcation,”
+Scientiﬁc Data, vol. 10, art. 41, 2023.
+[2] A. Acevedo et al., “A dataset of microscopic peripheral blood cell images for development of automatic recognition
+systems,” Data in Brief, vol. 30, art. 105474, 2020.
+[3] MedMNIST, “MedMNIST dataset licence,” GitHub repository README, accessed 14 November 2026.
+https://github.com/MedMNIST/MedMNIST.
+
+
+
+
+                                                                3
+

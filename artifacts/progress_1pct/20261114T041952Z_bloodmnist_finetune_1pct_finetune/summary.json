@@ -1,0 +1,10 @@
+{
+  "run_id": "majority-1pct",
+  "run_name": "bloodmnist_majority_1pct_seed2026",
+  "mode": "majority",
+  "best_epoch": null,
+  "best_validation_macro_f1": 0.04070904645476773,
+  "runtime_seconds": 6.546892404556274,
+  "test_evaluated": false,
+  "majority_class": 6
+}

@@ -1,0 +1,15 @@
+{
+  "mode": "majority",
+  "run_name": "bloodmnist_majority_1pct_seed2026",
+  "seed": 2026,
+  "epochs": 10,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "num_workers": 2,
+  "image_size": 224,
+  "num_classes": 8,
+  "use_fixed_1pct_subset": true,
+  "audit_manifest_path": "artifacts/data_audit/audit_manifest.json",
+  "output_root": "outputs"
+}

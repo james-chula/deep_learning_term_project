@@ -1,0 +1,53 @@
+{
+  "run_id": "finetune-1pct",
+  "config": {
+    "mode": "finetune",
+    "run_name": "bloodmnist_finetune_1pct_seed2026",
+    "seed": 2026,
+    "epochs": 10,
+    "batch_size": 64,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "num_workers": 2,
+    "image_size": 224,
+    "num_classes": 8,
+    "use_fixed_1pct_subset": true,
+    "audit_manifest_path": "artifacts/data_audit/audit_manifest.json",
+    "output_root": "outputs"
+  },
+  "provider": {
+    "dataset_flag": "bloodmnist",
+    "archive_size": 28,
+    "resize_to": 224,
+    "split_counts": {
+      "train": 11959,
+      "val": 1712,
+      "test": 3421
+    },
+    "test_policy": "locked_not_loaded",
+    "audit_manifest_path": "artifacts/data_audit/audit_manifest.json",
+    "audit_manifest_sha256": "a3c2898bfbd24e3c1867724cd8ad52cfdd8f7768771b18cc345ea4f11389d76f",
+    "source_archive_sha256": "062023e186f537e26b3c21ea3b2614ddfc475e8a14825dfd20663bbb7e37bddc",
+    "source_archive_md5": "7053d0359d879ad8a5505303e11de1dc",
+    "subset_manifest_path": "splits/bloodmnist_train_1pct_seed2026.npz",
+    "subset_manifest_sha256": "11d34a47d4a048a954b3ade270e5abda003f181237b24d34e07fe974ef9c035d",
+    "loaded_archive_sha256": "062023e186f537e26b3c21ea3b2614ddfc475e8a14825dfd20663bbb7e37bddc",
+    "loaded_archive_md5": "7053d0359d879ad8a5505303e11de1dc",
+    "train_examples": 120,
+    "validation_examples": 1712
+  },
+  "git_commit": "8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3",
+  "compute_device": "cpu",
+  "gpu": null,
+  "package_versions": {
+    "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+    "torch": "2.14.1+cpu",
+    "torchvision": "0.29.1+cpu",
+    "medmnist": "3.0.2",
+    "scikit_learn": "1.5.2",
+    "matplotlib": "3.10.0",
+    "resnet18_weights": "IMAGENET1K_V1"
+  },
+  "test_evaluated": false,
+  "test_policy": "locked_not_loaded"
+}

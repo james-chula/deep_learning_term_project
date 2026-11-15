@@ -1,0 +1,63 @@
+{
+  "accuracy": 0.19450934579439252,
+  "macro_f1": 0.04070904645476773,
+  "per_class": [
+    {
+      "class_index": 0,
+      "support": 122,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 1,
+      "support": 312,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 2,
+      "support": 155,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 3,
+      "support": 290,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 4,
+      "support": 122,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 5,
+      "support": 143,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "class_index": 6,
+      "support": 333,
+      "precision": 0.19450934579439252,
+      "recall": 1.0,
+      "f1": 0.32567237163814183
+    },
+    {
+      "class_index": 7,
+      "support": 235,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  ],
+  "macro_ovr_roc_auc": 0.5
+}

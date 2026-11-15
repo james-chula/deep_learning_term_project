@@ -1,0 +1,9 @@
+{
+  "run_id": "linear-probe-1pct",
+  "run_name": "bloodmnist_linear_probe_1pct_seed2026",
+  "mode": "linear_probe",
+  "best_epoch": 10,
+  "best_validation_macro_f1": 0.2356838838832463,
+  "runtime_seconds": 1886.832890033722,
+  "test_evaluated": false
+}

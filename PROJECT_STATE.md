@@ -1,8 +1,8 @@
 # Project state
 
-**Last updated:** 14 November 2026, 09:02 Asia/Bangkok
+**Last updated:** 15 November 2026, 15:30 Asia/Bangkok
 **Project:** BloodMNIST Deep Learning Term Project
-**Execution status:** Stage-by-stage progress-report Colab workflow implemented and statically verified. The user supplied one completed validation result (accuracy 0.7383, macro-F1 0.6956, macro OvR ROC-AUC 0.9613; n=1,712), but its run provenance/artifact bundle still requires verification before formal report inclusion.
+**Execution status:** Three 1% validation-only pilot artifacts verified and progress report drafted. Majority, frozen ResNet-18 linear probe, and full fine-tuning succeeded at source commit `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`. Runs record CPU, not the intended Colab T4; final controlled runs remain incomplete.
 
 ## Current approved implementation
 
@@ -110,3 +110,27 @@ The thin Colab notebook now accepts a validated `RUN_CONFIGS` list whose entries
 ## 14 November 2026, 11:15 Asia/Bangkok — Selectable CPU/T4 batch device
 
 The Colab notebook now exposes a single `USE_GPU` flag. `True` requires and uses an NVIDIA T4; `False` runs the full batch on CPU without requiring CUDA. Every run records `compute_device`; CPU runs record `gpu: null`. Batch continuation/failure reporting and archives are unchanged. Edited notebook JSON/cells and diff checks passed; the repository environment lacked pytest, so the existing static suite was not rerun. No dataset or experiment ran on the Team Computer. Workflow source commit: `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`; launcher pinned to that source in the following publication commit.
+
+
+## 14 November 2026, 13:33 Asia/Bangkok — verified 1% pilot evidence and progress report
+
+Validated three independent evidence ZIPs plus `batch_results.json`; all archives passed integrity checks and all batch entries succeeded. On the fixed 1% subset (120 training examples, seed 2026) and full validation split (1,712), majority / frozen linear probe / full fine-tuning achieved macro-F1 0.040709 / 0.235684 / 0.697500, accuracy 0.194509 / 0.345794 / 0.747664, and macro OvR ROC-AUC 0.500000 / 0.689351 / 0.969485. Test remained locked and not loaded. Evidence records source commit `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3` and CPU execution.
+
+Progress report draft: `reports/progress/PROGRESS_REPORT.md`; compact version-controlled evidence: `artifacts/progress_1pct/`; figures: `reports/progress/assets/`. Full checkpoints and uploaded ZIPs remain outside Git.
+
+**Decision:** treat current results as single-seed validation pilot evidence, not final comparison results.
+**Blockers:** CPU/T4 provenance mismatch; random-initialization arm, 100% condition, independent learning-rate selection, three-seed mean/spread, and augmentation ablation remain incomplete.
+**Owners:** Training Engineer for T4 execution pipeline and runs; Experiment Coordinator for matrix/aggregation; Report Lead for report/evidence documentation; Project Lead for Git and timeline.
+**Next action:** review and submit progress report by 16 November 2026, 13:00 Asia/Bangkok; then complete controlled T4 matrix by 23–30 November.
+**Expected/current commit:** experiment evidence expects `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`; repository HEAD before this report commit was `4faaac0`.
+
+
+## 15 November 2026, 15:30 Asia/Bangkok — progress report approved
+
+The user approved reports/progress/PROGRESS_REPORT.pdf for use. The authoritative 1% evidence is the Tesla T4 rerun batch supplied on 15 November 2026: majority runtime 51.63109230995178 s, linear-probe runtime 47.03819298744202 s, and fine-tuning runtime 47.98152279853821 s. The approved report compares these with the verified 100% runtimes of 78.00701642036438 s, 270.591810464859 s, and 440.0883593559265 s, respectively. The report retains both class-metric tables and all four learning-curve figures.
+
+**Decision:** use the current compiled PDF as the approved progress report. Supersede the earlier 1% pilot evidence and runtime interpretation with the Tesla T4 rerun artifacts.
+**Artifacts/evidence:** authoritative uploaded 1% batch_results.json plus three run ZIPs (majority, linear probe, fine-tune); maintained report source and compiled PDF under reports/progress/. Large ZIP/checkpoint artifacts remain outside Git.
+**Owners/next actions:** Project Lead maintains Git and project state; Experiment Coordinator owns later controlled comparisons; Report Lead owns future report revisions.
+**Due date:** progress report approved before the 16 November 2026, 13:00 Asia/Bangkok deadline.
+**Expected/current commit:** run evidence records source commit 8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3; repository state publication commit to be recorded after commit.
