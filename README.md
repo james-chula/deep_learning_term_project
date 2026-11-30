@@ -2,13 +2,15 @@
 
 ## Current status
 
-No experiment result exists yet. This repository contains one simplified, validation-only workflow for three conditions:
+This repository contains one validation-only workflow for three conditions:
 
 - `majority`: predicts the class most frequent in the selected official training data;
 - `linear_probe`: ImageNet-pretrained ResNet-18 with only its final layer trainable;
 - `finetune`: ImageNet-pretrained ResNet-18 with all parameters trainable.
 
-The test split is locked. The active provider constructs only official `train` and `val` datasets; no launcher, configuration, or mode can request test data. Implementation and documentation are not experimental evidence: no validation metric, runtime, checkpoint, curve, or result artifact is reportable until a Colab T4 run saves its evidence directory.
+The approved progress report is `reports/progress/PROGRESS_REPORT.pdf`; its maintained source is `reports/progress/PROGRESS_REPORT.tex`. It includes the verified 1%-versus-100% validation comparison. The latest project record (`PROJECT_STATE.md`, 15 November 2026) designates the Colab Tesla T4 rerun as the authoritative fixed-1% evidence; compact results are under `artifacts/progress_1pct_gpu/`. The comparisons are single-seed validation results, not final model evidence. Multi-seed aggregation, independent learning-rate selection, random initialization, and augmentation ablation remain incomplete.
+
+The test split remains locked. The active provider constructs only official `train` and `val` datasets; no execution interface, configuration, or mode can request test data. Do not present implementation, documentation, or an incomplete/unreviewed run as experimental evidence.
 
 ## Layout and public interfaces
 
@@ -17,18 +19,20 @@ config.py            one plain configuration dictionary and mode/data-fraction s
 data.py              train/validation transforms, loaders, and safety checks
 model.py             majority procedure and pretrained ResNet-18 modes
 train.py             direct train and validation loops
-run_experiment.py    T4 guard, orchestration, metrics, and evidence saving
+run_experiment.py    single-run CLI composition, T4 guard, metrics, and evidence saving
 src/bloodmnist_baselines/data.py
                       audited official train/validation provider; no test API
 notebooks/colab_run.ipynb
-                      thin Colab launcher only
+                      interactive Colab experiment composer and batch interface
 artifacts/data_audit/audit_manifest.json
                       dataset/split/subset audit contract
 splits/bloodmnist_train_1pct_seed2026.npz
                       fixed 1% training membership
 ```
 
-`run_experiment.py` is the single execution entry point. `CONFIG` in `config.py` is its public configuration interface: select one `mode`, give a run name and seed, and set `use_fixed_1pct_subset` to select the fixed 1% training condition (`True`) or the full official-training condition (`False`). The selected data fraction changes **training data only**; validation always uses the complete official validation split.
+There are two execution interfaces over the same modular workflow. `run_experiment.py` is the single-run CLI entry point; `CONFIG` in `config.py` is its public configuration interface. `notebooks/colab_run.ipynb` is the interactive experiment composer: it validates identified per-run overrides, calls the shared data/model/training/evaluation APIs stage by stage, presents previews and diagnostics, continues after per-run failures, and packages batch evidence. The notebook may own composition and presentation logic, but safety-critical data, model, training, metric, checkpoint, and diagnostic behavior stays in the Python modules.
+
+For either interface, select one `mode`, give a run name and seed, and set `use_fixed_1pct_subset` to choose the fixed 1% training condition (`True`) or the full official-training condition (`False`). The selected data fraction changes **training data only**; validation always uses the complete official validation split.
 
 ## Reproducible 1% versus 100% plan
 
@@ -41,15 +45,16 @@ The required comparison uses the same official validation split, metric, seed po
 
 Do not replace the fixed 1% membership with a newly sampled subset. A planned condition is not complete until its Colab evidence is saved. Any later multi-seed aggregation or final test evaluation requires an explicitly approved protocol; final test evaluation is outside this workflow.
 
-## Required Colab T4 workflow
+## Colab experiment-composer workflow
 
-1. Confirm the Project Lead's designated, pushed commit and use that exact reviewed pin. Do not substitute an earlier pin.
-2. Open `notebooks/colab_run.ipynb` in Google Colab and select an NVIDIA T4 runtime.
-3. The notebook verifies T4, removes any stale /content/project checkout, clones the repository, checks out its pin, installs requirements-colab.txt, and invokes the entry point with MEDMNIST_DATA_ROOT=/content/medmnist. Dataset files therefore stay outside the repository checkout under /content/medmnist.
-4. Before a run, select the intended `CONFIG["mode"]` and training fraction in `config.py`; commit and pin that configuration change before Colab execution.
-5. Inspect or download the resulting `outputs/<timestamp>_<run-name>_<mode>/` evidence directory. Retain it with its source commit and configuration.
+1. Confirm the Project Lead's designated, pushed commit and use that exact reviewed pin. Do not substitute an earlier pin or update the pin merely because repository HEAD changed.
+2. Open `notebooks/colab_run.ipynb` in Google Colab. Keep `USE_GPU=True` for reviewed T4 evidence; `False` is available for CPU pilot/debug runs and is recorded in provenance.
+3. The setup stage removes any stale `/content/project` checkout, clones the repository, checks out the pin, installs `requirements-colab.txt`, and sets `MEDMNIST_DATA_ROOT=/content/medmnist`. Dataset files therefore remain outside the checkout.
+4. Define identified runs in `RUN_CONFIGS`. Each run starts from a fresh copy of repository `CONFIG` defaults and applies validated overrides; IDs and run names must be unique, unknown keys and invalid modes fail before execution, and a failed run does not prevent later runs.
+5. Execute the notebook stages to inspect provenance, data samples, and model setup; run training/validation through the modular APIs; reload the macro-F1-selected checkpoint; render diagnostics; and package per-run and batch evidence.
+6. Retain each `outputs/<timestamp>_<run-name>_<mode>/` directory or ZIP together with `batch_results.json`, the source commit, and the exact saved configuration.
 
-The notebook contains no data-loading, model, training, or evaluation implementation. It is only setup, version selection, dependency installation, entry-point invocation, and evidence listing. The workflow requires a T4 and rejects CPU or non-T4 execution.
+The direct CLI remains `PYTHONPATH=src python run_experiment.py` and requires an NVIDIA T4. The notebook is intentionally a composer rather than a minimal launcher: it owns interactive sequencing, batch policy, previews, status reporting, and downloads while reusing the repository modules for computation and safety rules.
 
 ## Safety and data contract
 

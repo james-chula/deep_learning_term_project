@@ -54,7 +54,7 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn('"metrics.json"', source)
         self.assertIn('"learning_curves.png"', source)
 
-    def test_notebook_is_thin(self):
+    def test_notebook_composes_shared_workflow_apis(self):
         notebook = json.loads((ROOT / "notebooks/colab_run.ipynb").read_text(encoding="utf-8"))
         text = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
         self.assertIn("assert len(COMMIT) == 40", text)

@@ -7,7 +7,7 @@
 ## Current status
 
 - **No experiment has run.** No Colab training, validation run, test evaluation, or result claim was produced.
-- The canonical working tree now contains a staged Colab interface that calls the existing modular Python APIs for runtime/provenance, configuration, audited data/sample display, model summary, setup, training, curves, selected-checkpoint validation, diagnostics, and artifact ZIP creation.
+- The canonical working tree contains an interactive Colab experiment composer that calls the modular Python APIs for runtime/provenance, configuration, audited data/sample display, model summary, setup, training, curves, selected-checkpoint validation, diagnostics, and artifact ZIP creation.
 - The command-line entry point remains `PYTHONPATH=src python run_experiment.py`.
 - Training and notebook flows remain validation-only. The canonical provider is the sole source for training/validation data; test data stays locked and is never loaded.
 
@@ -30,7 +30,7 @@ Neural training selects `best_model.pt` by validation macro-F1. Final validation
 9. Count/normalized confusion matrices, per-class precision/recall/F1 chart, and misclassified validation samples.
 10. Final metrics/summary and downloadable evidence ZIP.
 
-The notebook contains orchestration and visualization calls only; loaders, model construction, optimization, metrics, checkpoint evaluation, and diagnostic generation remain in modular `.py` files.
+The notebook intentionally owns interactive composition and visualization: stage sequencing, identified batch overrides, previews, per-run status/failure isolation, and downloads. Loaders, model construction, optimization, metrics, checkpoint evaluation, and diagnostic generation remain in modular `.py` files.
 
 ## Static verification completed
 

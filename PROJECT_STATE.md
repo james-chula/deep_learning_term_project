@@ -2,7 +2,7 @@
 
 **Last updated:** 15 November 2026, 15:30 Asia/Bangkok
 **Project:** BloodMNIST Deep Learning Term Project
-**Execution status:** Three 1% validation-only pilot artifacts verified and progress report drafted. Majority, frozen ResNet-18 linear probe, and full fine-tuning succeeded at source commit `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`. Runs record CPU, not the intended Colab T4; final controlled runs remain incomplete.
+**Execution status:** The progress report is approved. Verified single-seed 1% and 100% validation comparisons ran on Tesla T4 at source commit `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`; the test split remained locked. Multi-seed, random-initialization, learning-rate-selection, augmentation, and longer-horizon work remain incomplete.
 
 ## Current approved implementation
 
@@ -12,7 +12,7 @@ A single validation-only procedural workflow supports:
 - `linear_probe` (ImageNet-pretrained ResNet-18, frozen backbone, trainable final layer);
 - `finetune` (ImageNet-pretrained ResNet-18, all layers trainable).
 
-Active implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. `CONFIG["mode"]` is the only workflow selector.
+Active implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. The direct CLI selects one mode through `CONFIG["mode"]`. `notebooks/colab_run.ipynb` is the interactive experiment composer: it validates identified batch overrides and sequences the shared modular APIs for previews, execution, diagnostics, failure reporting, and evidence downloads.
 
 The canonical shared provider API is:
 
@@ -41,7 +41,7 @@ been an experiment and awaits Lead Git review.
 ## Git / Colab status
 
 - Stabilization source commit pushed to `origin/main`: `cbfc3d741cb00eb9eccd568a09aa60e789f37646`.
-- Thin launcher pin is `cbfc3d741cb00eb9eccd568a09aa60e789f37646`, the pushed source commit containing the reviewed provider, checkpoint-metrics, documentation, and safety changes.
+- The early notebook pin was `cbfc3d741cb00eb9eccd568a09aa60e789f37646`, the pushed source commit containing the reviewed provider, checkpoint-metrics, documentation, and safety changes.
 - This follow-up pin commit documents the source pin; it does not change execution code beyond the launcher value.
 - Repository remote: `git@github.com:james-chula/deep_learning_term_project.git`.
 - Only Project Lead performs Git commits/pushes/pulls.
@@ -105,7 +105,7 @@ Updated the Colab configuration cell to remove stale project paths, clear Python
 
 ## 14 November 2026, 10:51 Asia/Bangkok — identified multi-run Colab batch
 
-The thin Colab notebook now accepts a validated `RUN_CONFIGS` list whose entries contain a unique notebook run ID and repository-config overrides. A fresh copy of repository defaults is applied for each run to prevent cross-run leakage. Notebook-only orchestration functions repeat the existing modular data/model/training/evaluation APIs sequentially. Per-run exceptions are recorded with the run ID, error type, message, and traceback; the batch continues with later runs and prints a final status list plus explicit failed IDs. Successful runs retain independent evidence ZIPs and are collected with `batch_results.json` in a batch ZIP. Duplicate IDs/run names, unknown config keys, and invalid modes fail before execution. Static suite: 14 tests passed; notebook JSON validation passed. No dataset or experiment was run on the Team Computer. Batch workflow source commit: c5403123596a61f1f4d12dddccbb204124a064d8. The launcher is pinned to this source commit; the following documentation/pin commit publishes it.
+The Colab experiment composer now accepts a validated `RUN_CONFIGS` list whose entries contain a unique notebook run ID and repository-config overrides. A fresh copy of repository defaults is applied for each run to prevent cross-run leakage. Notebook-only orchestration functions repeat the existing modular data/model/training/evaluation APIs sequentially. Per-run exceptions are recorded with the run ID, error type, message, and traceback; the batch continues with later runs and prints a final status list plus explicit failed IDs. Successful runs retain independent evidence ZIPs and are collected with `batch_results.json` in a batch ZIP. Duplicate IDs/run names, unknown config keys, and invalid modes fail before execution. Static suite: 14 tests passed; notebook JSON validation passed. No dataset or experiment was run on the Team Computer. Batch workflow source commit: c5403123596a61f1f4d12dddccbb204124a064d8. The launcher is pinned to this source commit; the following documentation/pin commit publishes it.
 
 ## 14 November 2026, 11:15 Asia/Bangkok — Selectable CPU/T4 batch device
 

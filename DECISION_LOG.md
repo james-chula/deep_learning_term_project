@@ -36,3 +36,7 @@ The audit/provider class mapping comparison may ignore repeated whitespace and w
 ## 13 November 2026, 15:37 Asia/Bangkok — audit manifest owns fixed-subset path
 
 The fixed 1% subset path is resolved from the audit manifest subset_manifest field. config.py no longer duplicates it. A compatibility override, if supplied programmatically, must equal the audited path or execution fails. This removes divergent sources of truth while preserving strict no-fallback behavior.
+
+## 30 November 2026 — clarify notebook as experiment composer
+
+The Colab notebook is intentionally an interactive experiment composer, not merely a thin launcher. It owns reviewed-source setup, validated identified batches, stage sequencing, previews, status and failure isolation, and evidence downloads. It must continue to call the modular Python APIs for safety-critical dataset construction, models, training/validation, metrics, selected-checkpoint evaluation, diagnostics, and evidence rules. The direct CLI remains the single-run T4 interface.

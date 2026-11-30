@@ -1,6 +1,6 @@
 # Experiment analysis status
 
-**Last updated:** 13 November 2026, 14:08 Asia/Bangkok
+**Historical snapshot:** 13 November 2026, 14:08 Asia/Bangkok. This pre-execution review is retained for decision provenance; use `PROJECT_STATE.md` and `docs/state/report_repro_status.md` for current evidence status.
 **Branch / commit context:** Project Lead reports current shared-checkout HEAD `4795c98` with uncommitted reviewed changes. This is pre-commit review context only; the final Colab pin is pending a pushed, Lead-selected commit. No Git action performed by Experiment Coordinator.
 **Evidence scope:** static repository review only; no experiment was run and no validation metric is reported here.
 
@@ -13,7 +13,7 @@
 
 ## Current repository-review finding
 
-The simplified root-module design preserves key safeguards: a thin Colab notebook, a single `run_experiment.py` entry point, explicit T4 guard, and no active provider API for test data. It is a plausible execution base, but is **not yet approved as experiment-ready** for the controlled matrix.
+At this historical review point, the simplified root-module design preserved key safeguards: a staged Colab interface over modular APIs, the `run_experiment.py` CLI entry point, an explicit T4 guard, and no active provider API for test data. It was a plausible execution base, but was **not yet approved as experiment-ready** for the controlled matrix.
 
 Remaining blocking issues for valid controlled evidence:
 

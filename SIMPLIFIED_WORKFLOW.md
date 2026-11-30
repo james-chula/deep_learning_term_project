@@ -11,11 +11,13 @@ The project uses five procedural root modules and one locked provider module:
 5. `run_experiment.py`: T4 check, seed, orchestration, validation-only selection, and evidence serialization.
 6. `src/bloodmnist_baselines/data.py`: validated official train/validation source with no test-loading API.
 
-The mandatory execution sequence is:
+The execution sequence is:
 
 ```text
-T4 check -> seed -> train/validation data -> selected mode -> validation -> save evidence
+device/provenance gate -> seed -> train/validation data -> selected mode -> validation -> save evidence
 ```
+
+The direct CLI's device gate requires a T4. The notebook composer may select CPU for explicitly identified pilot/debug runs; reviewed GPU evidence requires and records a T4.
 
 ## Modes
 
@@ -35,6 +37,14 @@ T4 check -> seed -> train/validation data -> selected mode -> validation -> save
 - Neural `best_model.pt` is saved only when validation macro-F1 improves.
 - All summaries record `test_evaluated: false`.
 
-## Thin Colab notebook
+## Colab experiment composer
 
-`notebooks/colab_run.ipynb` may only: verify T4, clone the repository, check out its pin, install requirements, invoke `run_experiment.py`, and list saved evidence. It contains no workflow implementation.
+`notebooks/colab_run.ipynb` is the interactive composition and batch interface over the modular Python workflow. It may own:
+
+- runtime/source setup and reviewed commit checkout;
+- validated `RUN_CONFIGS` overrides and fresh per-run configuration copies;
+- CPU/T4 selection with recorded device provenance;
+- stage-by-stage calls to shared APIs, previews, figures, and status presentation;
+- per-run failure isolation and per-run/batch ZIP packaging.
+
+The notebook must reuse the Python modules for audited dataset construction, transforms/loaders, model creation, training and validation loops, metrics, checkpoint selection/reload, diagnostics, and evidence serialization. Composition code in the notebook is intentional; duplicating or bypassing these safety-critical implementations is not.

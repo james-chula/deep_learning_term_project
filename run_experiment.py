@@ -1,10 +1,12 @@
-"""Run one approved BloodMNIST validation-only mode on Google Colab T4.
+"""Compose one approved BloodMNIST validation-only run on a T4.
 
-Run from the thin notebook only:
+Direct CLI:
     PYTHONPATH=src python run_experiment.py
 
-Sequence: T4 check -> seed -> train/validation data -> selected mode -> validate
--> save evidence. No test split is loaded, requested, or evaluated.
+The Colab notebook also composes these modular APIs stage by stage for identified
+batches, previews, diagnostics, and evidence downloads. Sequence: T4 check ->
+seed -> train/validation data -> selected mode -> validate -> save evidence. No
+test split is loaded, requested, or evaluated.
 """
 import csv
 import json
