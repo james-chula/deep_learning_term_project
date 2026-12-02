@@ -139,8 +139,12 @@ The user approved reports/progress/PROGRESS_REPORT.pdf for use. The authoritativ
 
 The final validation protocol is frozen in `docs/FINAL_EXPERIMENT_PROTOCOL.md`: 20 epochs; independent prespecified LR sweeps; linear probe, fine-tuning, and random-initialization strategies at fixed 1% and full 100% training data; seeds 42/123/2026 for selected configurations; and a 100%-data augmentation ablation for the best validation strategy. The notebook composer generates the first batch of 18 neural LR-selection runs plus two deterministic majority baselines. Configuration/evidence now records condition, stage, seed role, data scale, augmentation, and model initialization. The test split remains locked and is not part of this implementation stage.
 
-**Next action:** Project Lead reviews and pushes this protocol implementation, updates the notebook to the reviewed commit pin, then runs the generated LR-selection batch on a Colab T4. No LR may be selected and no confirmation matrix may be generated until that evidence is validated.
+**Next action:** Project Lead reviews and publishes the intended latest repository version, then runs the generated LR-selection batch on a Colab T4. No LR may be selected and no confirmation matrix may be generated until that evidence is validated.
 
 ## 2 December 2026 — Stage A continuation handoff recorded
 
 `docs/EXPERIMENT_STAGE_HANDOFF.md` records the currently configured 20-run Stage A batch, evidence-completion checks, the six independent LR decisions to make after the batch, the 12-run Stage B confirmation matrix, the later five-run augmentation stage, and the final authorized test gate. The decision table remains intentionally blank until complete Stage A evidence is validated.
+
+## 2 December 2026 — latest-version Colab setup
+
+The fixed commit pin and commit-equality execution checks were removed from the notebook at the user's direction. Each fresh Colab setup now clones the latest repository default-branch version. Runs continue to record the resolved `git_commit` in evidence for traceability, but commit identity no longer blocks execution.

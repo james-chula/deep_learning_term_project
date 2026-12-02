@@ -19,7 +19,7 @@
 
 ## Change constraints
 
-- Treat the full 40-character notebook checkout pin as reviewed provenance; do not update it merely because repository HEAD changed. A run must use the explicitly designated pushed commit.
+- The notebook clones and uses the latest repository default-branch version; do not add a fixed commit pin or commit-equality execution gate. Continue recording the resolved source commit in run evidence for traceability.
 - Only the Project Lead performs Git commit/push/pull operations. Leave working-tree changes for review unless the user explicitly changes this policy.
 - Preserve evidence semantics: neural final metrics/diagnostics come from reloading `best_model.pt`; `last_model.pt` is only the final epoch. Keep validation loader order deterministic because saved predictions are aligned with misclassification plots.
 - Do not report implementation, static checks, CPU pilots, or unreviewed artifacts as final experiment results. Consult `PROJECT_STATE.md` for the latest approved evidence/status and `DECISION_LOG.md` for protocol decisions; older prose may describe superseded status.

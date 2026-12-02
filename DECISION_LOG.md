@@ -44,3 +44,7 @@ The Colab notebook is intentionally an interactive experiment composer, not mere
 ## 2 December 2026 — notebook becomes sole execution interface
 
 CLI support was dropped. `notebooks/colab_run.ipynb` is the sole execution interface, while `run_experiment.py` only exports shared workflow APIs. The former `main()` and `__main__` entry point were removed.
+
+## 2 December 2026 — use latest repository version in Colab
+
+At the user's direction, the notebook no longer requires a fixed 40-character commit pin and no longer compares the runtime commit against an expected commit. A fresh setup clones the latest default-branch version. The resolved commit remains recorded in run evidence as passive provenance.

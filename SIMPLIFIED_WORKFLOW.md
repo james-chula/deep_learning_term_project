@@ -42,8 +42,8 @@ The notebook is the sole execution interface. It may select CPU for explicitly i
 
 `notebooks/colab_run.ipynb` is the interactive composition and batch interface over the modular Python workflow. It may own:
 
-- runtime/source setup and reviewed commit checkout;
-- validated `RUN_CONFIGS` overrides and fresh per-run configuration copies;
+- runtime/source setup from the latest default-branch version, with the resolved commit recorded;
+- validated stage-specific run-config overrides and fresh per-run configuration copies;
 - CPU/T4 selection with recorded device provenance;
 - stage-by-stage calls to shared APIs, previews, figures, and status presentation;
 - per-run failure isolation and per-run/batch ZIP packaging.

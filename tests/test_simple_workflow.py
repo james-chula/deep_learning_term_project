@@ -87,7 +87,10 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
     def test_notebook_composes_shared_workflow_apis(self):
         notebook = json.loads((ROOT / "notebooks/colab_run.ipynb").read_text(encoding="utf-8"))
         text = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
-        self.assertIn("assert len(COMMIT) == 40", text)
+        self.assertIn("Using latest cloned commit:", text)
+        self.assertNotIn("COMMIT =", text)
+        self.assertNotIn("git checkout --detach", text)
+        self.assertNotIn("assert current_commit() ==", text)
         self.assertIn("notebook is the sole execution interface", text)
         runner = self.read("run_experiment.py")
         self.assertNotIn("def main(", runner)
@@ -105,7 +108,7 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
             "evaluate_best_checkpoint", "save_validation_diagnostics", "create_artifact_zip",
         ]:
             self.assertIn(shared_api, text)
-        self.assertIn("RUN_CONFIGS", text)
+        self.assertIn("RUN_CONFIGS_STAGE_A", text)
         self.assertIn("validate_run_configs", text)
         self.assertIn('"scratch"', text)
         self.assertIn("allowed_augmentation", text)
