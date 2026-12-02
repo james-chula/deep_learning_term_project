@@ -74,7 +74,11 @@ Every run writes `outputs/.../` with:
 - `run_metadata.json`: source commit, GPU, package versions, provider/data identity, seed, subset identity, and test-lock status;
 - `config.json`: exact configuration copy;
 - `metrics.json`: validation accuracy, macro-F1, valid multiclass OVR ROC-AUC where defined, and per-class precision/recall/F1/support;
+- `validation_outputs.npz`: minimal source arrays for later analysis—deterministic validation sample positions, true labels, predictions, class probabilities, canonical class names, and concise display names;
+- `validation_outputs_manifest.json`: schema, ordering/sample-identity rules, image-reconstruction note, derivation policy, unavailable-value convention, and each saved array's dtype and shape;
 - `summary.json`: selected mode, best validation macro-F1, runtime, and explicit `test_evaluated: false`;
 - neural modes only: `best_model.pt`, `last_model.pt`, `history.csv`, and `learning_curves.png`.
+
+Diagnostic plots use concise display aliases where needed, while canonical audited class names remain preserved in the saved validation outputs. Labels, predictions, and probabilities are the source arrays used later to derive confusion matrices, metrics, ROC/calibration/confidence/error analysis, rankings, and alternative plots. Validation images are not duplicated in every run archive: deterministic sample positions, the audited dataset, and the fixed validation transform reconstruct them.
 
 A result is reportable only when these files are traceable to the recorded source commit, the saved configuration, the T4 run, and the audited data/subset contract.

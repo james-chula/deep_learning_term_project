@@ -34,9 +34,10 @@ Before selecting any LR:
 1. Confirm all 20 configured runs succeeded, or document and rerun failures according to the protocol.
 2. Confirm every successful run has its independent evidence ZIP and appears in `batch_results.json`.
 3. Confirm the automatically recorded source commit, configuration, T4 device, audited subset/data identity, and locked-test metadata are present and internally consistent.
-4. Confirm neural final metrics and diagnostics came from reloading `best_model.pt`.
-5. Confirm no test data were loaded and evidence records `test_evaluated: false` and `test_policy: locked_not_loaded`.
-6. Extract validation macro-F1 for all 18 neural selection runs.
+4. Confirm neural final metrics, diagnostics, and `validation_outputs.npz` came from reloading `best_model.pt`.
+5. Confirm `validation_outputs.npz` and its manifest contain the aligned source arrays: deterministic sample positions, labels, predictions, probabilities, and canonical/display class names. Derive confusion matrices, mistakes, confidence/error fields, rankings, support, prevalence, and other analysis later.
+6. Confirm no test data were loaded and evidence records `test_evaluated: false` and `test_policy: locked_not_loaded`.
+7. Extract validation macro-F1 for all 18 neural selection runs.
 
 ## LR-selection rule
 

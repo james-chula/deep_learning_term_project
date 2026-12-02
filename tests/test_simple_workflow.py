@@ -125,11 +125,36 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
 
     def test_selected_checkpoint_diagnostics_and_archive_are_shared(self):
         source = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
         self.assertIn("def evaluate_best_checkpoint", source)
         self.assertIn('checkpoint_path = Path(output_folder) / "best_model.pt"', source)
         self.assertIn("def save_validation_diagnostics", source)
+        self.assertIn("def save_validation_outputs", source)
+        self.assertIn('"validation_outputs.npz"', source)
+        self.assertIn('"validation_outputs_manifest.json"', source)
+        for field in [
+            "sample_positions", "labels", "predictions", "probabilities",
+            "canonical_class_names", "display_class_names",
+        ]:
+            self.assertIn(f'"{field}"', source)
+        for derived_field in [
+            '"mistake_positions":', '"logits":', '"per_example_losses":',
+            '"confidence":', '"prediction_margin":', '"predictive_entropy":',
+            '"confusion_counts":', '"class_support":', '"class_prevalence":',
+        ]:
+            self.assertNotIn(derived_field, source)
+        self.assertIn("save source arrays only", source)
+        self.assertIn("save_validation_outputs(selected_result", notebook)
         self.assertIn("def create_artifact_zip", source)
-        self.assertIn('checkpoint_path = Path(output_folder) / "best_model.pt"', source)
+
+    def test_diagnostic_plots_use_display_class_names(self):
+        source = self.read("run_experiment.py")
+        self.assertIn("def display_class_names", source)
+        self.assertIn("xticklabels=plot_class_names", source)
+        self.assertIn("yticklabels=plot_class_names", source)
+        self.assertIn("axis.set_xticks(positions, plot_class_names", source)
+        self.assertIn("display_class_name(truth, class_names)", source)
+        self.assertIn("display_class_name(predicted, class_names)", source)
 
 
 class ProviderAuditValidationTests(unittest.TestCase):

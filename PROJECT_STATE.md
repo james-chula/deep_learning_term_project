@@ -148,3 +148,7 @@ The final validation protocol is frozen in `docs/FINAL_EXPERIMENT_PROTOCOL.md`: 
 ## 2 December 2026 — latest-version Colab setup
 
 The fixed commit pin and commit-equality execution checks were removed from the notebook at the user's direction. Each fresh Colab setup now clones the latest repository default-branch version. Runs continue to record the resolved `git_commit` in evidence for traceability, but commit identity no longer blocks execution.
+
+## 2 December 2026 — post-run analysis outputs expanded
+
+Every run now saves `validation_outputs.npz` plus `validation_outputs_manifest.json`. The artifact intentionally contains only source arrays needed for later analysis: deterministic validation sample positions, labels, predictions, probabilities, and canonical/display class names. Derived values such as mistakes, confusion matrices, confidence, entropy, rankings, support, prevalence, and metrics are regenerated later rather than duplicated. Neural outputs come from reloading `best_model.pt`. Diagnostic figures consistently use concise display aliases, while canonical audited names remain in evidence. Validation images are reconstructable from saved positions and the deterministic audited validation dataset, so they are not redundantly copied into every run archive.

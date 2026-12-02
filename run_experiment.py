@@ -268,6 +268,56 @@ def display_class_name(class_id, class_names):
     return aliases.get(class_id, class_names[class_id])
 
 
+def display_class_names(class_names):
+    """Return plot-safe aliases ordered exactly like the canonical class names."""
+    return [display_class_name(index, class_names) for index in range(len(class_names))]
+
+
+def save_validation_outputs(selected_result, class_names, output_folder):
+    """Save minimal selected validation outputs for reproducible later analysis."""
+    labels = np.asarray(selected_result["labels"], dtype=np.int64)
+    predictions = np.asarray(selected_result["predictions"], dtype=np.int64)
+    if labels.ndim != 1 or labels.shape != predictions.shape:
+        raise ValueError("Validation labels and predictions must be aligned vectors.")
+
+    sample_count = len(labels)
+    class_count = len(class_names)
+    probabilities = selected_result.get("probabilities")
+    if probabilities is None:
+        probabilities = np.empty((sample_count, 0), dtype=np.float32)
+    else:
+        probabilities = np.asarray(probabilities, dtype=np.float32)
+    if probabilities.ndim != 2 or probabilities.shape[0] != sample_count:
+        raise ValueError("Validation probabilities must align with labels.")
+    if probabilities.shape[1] not in {0, class_count}:
+        raise ValueError("Validation probabilities have an unexpected class dimension.")
+
+    arrays = {
+        "sample_positions": np.arange(sample_count, dtype=np.int64),
+        "labels": labels,
+        "predictions": predictions,
+        "probabilities": probabilities,
+        "canonical_class_names": np.asarray(class_names),
+        "display_class_names": np.asarray(display_class_names(class_names)),
+    }
+    np.savez_compressed(Path(output_folder) / "validation_outputs.npz", **arrays)
+
+    save_json(Path(output_folder) / "validation_outputs_manifest.json", {
+        "schema_version": 1,
+        "source": "selected validation result; neural modes reload best_model.pt",
+        "ordering": "official validation loader order with shuffle=False",
+        "sample_identity": "sample_positions are zero-based positions in that deterministic order",
+        "reconstruction": "validation images are omitted because the audited dataset and deterministic validation transform reconstruct them from sample_positions",
+        "class_name_policy": "canonical names are evidence; display names are plot-only aliases",
+        "derivation_policy": "save source arrays only; derive mistakes, confusion matrices, metrics, confidence, margins, entropy, rankings, losses, support, and prevalence later",
+        "unavailable_values": "an empty probability matrix indicates probabilities unavailable for that mode",
+        "arrays": {
+            name: {"dtype": str(values.dtype), "shape": list(values.shape)}
+            for name, values in arrays.items()
+        },
+    })
+
+
 def evaluate_best_checkpoint(mode, validation_loader, device, output_folder):
     """Reload and evaluate the macro-F1-selected neural checkpoint on validation."""
     if mode not in {"linear_probe", "finetune", "scratch"}:
@@ -286,6 +336,7 @@ def save_confusion_matrices(labels, predictions, class_names, output_folder):
     """Save count and row-normalized validation confusion matrices."""
     import matplotlib.pyplot as plt
     classes = list(range(len(class_names)))
+    plot_class_names = display_class_names(class_names)
     counts = confusion_matrix(labels, predictions, labels=classes)
     row_totals = counts.sum(axis=1, keepdims=True)
     normalized = np.divide(counts, row_totals, out=np.zeros_like(counts, dtype=float), where=row_totals != 0)
@@ -295,7 +346,7 @@ def save_confusion_matrices(labels, predictions, class_names, output_folder):
     ]:
         figure, axis = plt.subplots(figsize=(10, 8))
         image = axis.imshow(matrix, cmap="Blues", vmin=0, vmax=None if fmt == "d" else 1)
-        axis.set(xticks=classes, yticks=classes, xticklabels=class_names, yticklabels=class_names,
+        axis.set(xticks=classes, yticks=classes, xticklabels=plot_class_names, yticklabels=plot_class_names,
                  xlabel="Predicted class", ylabel="True class", title=title)
         plt.setp(axis.get_xticklabels(), rotation=45, ha="right")
         threshold = float(matrix.max()) / 2 if matrix.size else 0
@@ -315,12 +366,13 @@ def save_per_class_chart(metrics, class_names, output_folder):
     import matplotlib.pyplot as plt
     rows = metrics["per_class"]
     positions = np.arange(len(rows))
+    plot_class_names = display_class_names(class_names)
     width = 0.25
     figure, axis = plt.subplots(figsize=(12, 5))
     for offset, key, label in [(-width, "precision", "Precision"), (0, "recall", "Recall"), (width, "f1", "F1")]:
         axis.bar(positions + offset, [row[key] for row in rows], width, label=label)
     axis.set(ylim=(0, 1), ylabel="Score", title="Selected-checkpoint validation metrics by class")
-    axis.set_xticks(positions, class_names, rotation=45, ha="right")
+    axis.set_xticks(positions, plot_class_names, rotation=45, ha="right")
     axis.legend()
     figure.tight_layout()
     figure.savefig(Path(output_folder) / "per_class_metrics.png", dpi=150)
@@ -354,7 +406,11 @@ def save_misclassified_samples(validation_loader, predictions, class_names, outp
     for axis, (image, truth, predicted) in zip(axes.flat, mistakes):
         display = (image * std + mean).clamp(0, 1).permute(1, 2, 0).numpy()
         axis.imshow(display)
-        axis.set_title(f"true: {class_names[truth]}\npred: {class_names[predicted]}", fontsize=8)
+        axis.set_title(
+            f"true: {display_class_name(truth, class_names)}\n"
+            f"pred: {display_class_name(predicted, class_names)}",
+            fontsize=8,
+        )
         axis.axis("off")
     figure.suptitle("Misclassified validation samples")
     figure.tight_layout()
