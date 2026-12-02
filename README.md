@@ -51,7 +51,7 @@ Do not replace the fixed 1% membership with a newly sampled subset. A planned co
 1. Ensure the latest intended project changes are available on the repository's default branch.
 2. Open `notebooks/colab_run.ipynb` in Google Colab. Keep `USE_GPU=True` for reviewed T4 evidence; `False` is available for CPU pilot/debug runs and is recorded in provenance.
 3. The setup stage removes any stale `/content/project` checkout, clones the latest default-branch version, records the resolved source commit, installs `requirements-colab.txt`, and sets `MEDMNIST_DATA_ROOT=/content/medmnist`. Dataset files therefore remain outside the checkout.
-4. Define identified runs in the stage-specific run configuration list, currently `RUN_CONFIGS_STAGE_A`. Each run starts from a fresh copy of repository `CONFIG` defaults and applies validated overrides; IDs and run names must be unique, unknown keys and invalid modes fail before execution, and a failed run does not prevent later runs.
+4. Maintain identified runs in stage-specific lists. The notebook preserves completed Stage A in `RUN_CONFIGS_STAGE_A`, defines confirmation runs in `RUN_CONFIGS_STAGE_B`, and executes only the list assigned to `ACTIVE_RUN_CONFIGS` (currently Stage B). Each run starts from fresh repository defaults; duplicate identities, unknown keys, and invalid modes fail before execution.
 5. Execute the notebook stages to inspect provenance, data samples, and model setup; run training/validation through the modular APIs; reload the macro-F1-selected checkpoint; render diagnostics; and package per-run and batch evidence.
 6. Retain each `outputs/<timestamp>_<run-name>_<mode>/` directory or ZIP together with `batch_results.json`, the source commit, and the exact saved configuration.
 

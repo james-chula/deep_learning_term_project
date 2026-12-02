@@ -26,6 +26,6 @@ These are the source documents that define the project requirements and approved
 
 Use the course specification and proposal feedback as the primary external requirements. Use the approved progress report as the accepted record of previously reported progress. For current implementation status, protocol decisions, and approved evidence, consult [`PROJECT_STATE.md`](PROJECT_STATE.md), [`DECISION_LOG.md`](DECISION_LOG.md), and [`docs/FINAL_EXPERIMENT_PROTOCOL.md`](docs/FINAL_EXPERIMENT_PROTOCOL.md).
 
-For the operational handoff after the currently configured Stage A batch, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records the completion checks, blank LR-decision table, Stage B generation rules, augmentation stage, and final-test gate.
+For experiment-stage progression, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records validated Stage A evidence and LR decisions, the active Stage B matrix, augmentation-stage rules, and the final-test gate.
 
 Do not treat drafts, static checks, pilot runs, or unreviewed artifacts as approved experimental results.

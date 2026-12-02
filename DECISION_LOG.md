@@ -48,3 +48,7 @@ CLI support was dropped. `notebooks/colab_run.ipynb` is the sole execution inter
 ## 2 December 2026 — use latest repository version in Colab
 
 At the user's direction, the notebook no longer requires a fixed 40-character commit pin and no longer compares the runtime commit against an expected commit. A fresh setup clones the latest default-branch version. The resolved commit remains recorded in run evidence as passive provenance.
+
+## 2 December 2026 — Stage A learning rates selected
+
+All 20 Stage A runs succeeded and passed archive, evidence, provenance, configuration, and locked-test checks. Validation macro-F1 selected the following LRs independently: linear probe 1%/100% = 0.01/0.01; fine-tuning 1%/100% = 0.001/0.0001; scratch 1%/100% = 0.001/0.0001. No exact tie occurred. These six choices are frozen for Stage B. The matching seed-2026 Stage A runs will be reused, and Stage B adds only seeds 42 and 123.

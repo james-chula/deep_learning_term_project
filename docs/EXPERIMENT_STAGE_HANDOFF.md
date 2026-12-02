@@ -1,18 +1,18 @@
 # Experiment stage handoff
 
 **Recorded:** 2 December 2026  
-**Purpose:** Resume the frozen experiment protocol after the currently configured Stage A batch finishes.  
+**Purpose:** Track progression through the frozen experiment protocol and preserve stage parameters.
 **Authority:** Follow `FINAL_EXPERIMENT_PROTOCOL.md`; this file is an operational handoff, not permission to change the protocol.
 
 ## Current position
 
-The notebook currently configures **Stage A only**:
+Stage A is complete and validated:
 
 - 2 deterministic majority baselines: 1% and 100% training data;
 - 18 neural learning-rate-selection runs;
-- all neural runs use seed 2026, 20 epochs, batch size 64, weight decay 0.0001, no augmentation, and validation macro-F1 for checkpoint and LR selection.
+- all neural runs used seed 2026, 20 epochs, batch size 64, weight decay 0.0001, no augmentation, and validation macro-F1 for checkpoint and LR selection.
 
-Do not configure Stage B from partial results. First complete and validate every Stage A artifact and the batch manifest.
+The notebook preserves Stage A in `RUN_CONFIGS_STAGE_A`, defines the 12 seed-42/123 confirmation runs in `RUN_CONFIGS_STAGE_B`, and currently executes Stage B through `ACTIVE_RUN_CONFIGS`.
 
 ## Stage A matrix
 
@@ -49,16 +49,20 @@ Select one LR **independently for each strategy/data-scale condition** using see
 - Do not change an LR after seeing Stage B results.
 - Do not select or reject settings using test results.
 
-### Decision table to complete after Stage A
+### Stage A decisions recorded 2 December 2026
 
-| Strategy | Data | Candidate macro-F1 values | Selected LR | Selection reason | Evidence reference |
+All 20 Stage A runs succeeded on a Tesla T4 at recorded source commit `916a73abdc6a07742626f711580baf6032bd6974`. All individual archives passed integrity checks, and required evidence/configuration checks passed.
+
+| Strategy | Data | Candidate validation macro-F1 values | Selected LR | Selection reason | Evidence reference |
 |---|---:|---|---:|---|---|
-| `linear_probe` | 1% | pending | pending | pending | pending |
-| `linear_probe` | 100% | pending | pending | pending | pending |
-| `finetune` | 1% | pending | pending | pending | pending |
-| `finetune` | 100% | pending | pending | pending | pending |
-| `scratch` | 1% | pending | pending | pending | pending |
-| `scratch` | 100% | pending | pending | pending | pending |
+| `linear_probe` | 1% | 0.0001: 0.122666; 0.001: 0.378263; 0.01: 0.642449 | 0.01 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+| `linear_probe` | 100% | 0.0001: 0.758971; 0.001: 0.833551; 0.01: 0.855846 | 0.01 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+| `finetune` | 1% | 0.00001: 0.355899; 0.0001: 0.708750; 0.001: 0.763468 | 0.001 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+| `finetune` | 100% | 0.00001: 0.956576; 0.0001: 0.972850; 0.001: 0.969161 | 0.0001 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+| `scratch` | 1% | 0.0001: 0.190452; 0.001: 0.678475; 0.01: 0.219089 | 0.001 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+| `scratch` | 100% | 0.0001: 0.967108; 0.001: 0.964391; 0.01: 0.959480 | 0.0001 | Highest macro-F1 | `runs/stage-a-extracted-runs/` |
+
+No exact tie occurred. These choices are frozen for Stage B and must not change after confirmation results are observed.
 
 ## Stage B: main confirmation and spread
 
@@ -114,12 +118,10 @@ The current implementation intentionally cannot load test data. Stage D is there
 
 Across the complete plan, eligible reuse gives 35 neural validation executions, 2 majority executions, and 3 final test evaluations.
 
-## Resume checklist
+## Next checklist
 
-When Stage A artifacts arrive:
-
-1. Validate the batch and evidence.
-2. Fill the six-row LR decision table above.
-3. Record the selections in `DECISION_LOG.md` and update `PROJECT_STATE.md`.
-4. Generate and review the 12 Stage B configurations.
-5. Run Stage B only after that review.
+1. Review the displayed 12-run Stage B plan before training.
+2. Run Stage B on a T4 and retain all per-run ZIPs plus `batch_results.json`.
+3. Validate Stage B evidence and combine each seed-42/123 result with its matching selected Stage A seed-2026 result.
+4. Compute three-seed means and sample standard deviations.
+5. Select the best 100%-data strategy by the frozen rule before configuring Stage C.
