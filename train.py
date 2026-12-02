@@ -4,9 +4,15 @@ import torch
 from sklearn.metrics import f1_score
 
 
-def train_one_epoch(model, loader, optimizer, loss_function, device):
-    """Update model weights using only training batches."""
-    model.train()
+def train_one_epoch(model, loader, optimizer, loss_function, device, freeze_backbone=False):
+    """Update training weights; keep a frozen probe backbone in evaluation mode."""
+    if freeze_backbone:
+        # The pretrained backbone stays unchanged, including its BatchNorm
+        # running statistics. Only the new final classifier learns.
+        model.eval()
+        model.fc.train()
+    else:
+        model.train()
     total_loss = 0.0
     correct = 0
     examples = 0

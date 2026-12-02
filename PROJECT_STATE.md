@@ -1,6 +1,6 @@
 # Project state
 
-**Last updated:** 15 November 2026, 15:30 Asia/Bangkok
+**Last updated:** 2 December 2026
 **Project:** BloodMNIST Deep Learning Term Project
 **Execution status:** The progress report is approved. Verified single-seed 1% and 100% validation comparisons ran on Tesla T4 at source commit `8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3`; the test split remained locked. Multi-seed, random-initialization, learning-rate-selection, augmentation, and longer-horizon work remain incomplete.
 
@@ -12,7 +12,7 @@ A single validation-only procedural workflow supports:
 - `linear_probe` (ImageNet-pretrained ResNet-18, frozen backbone, trainable final layer);
 - `finetune` (ImageNet-pretrained ResNet-18, all layers trainable).
 
-Active implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. The direct CLI selects one mode through `CONFIG["mode"]`. `notebooks/colab_run.ipynb` is the interactive experiment composer: it validates identified batch overrides and sequences the shared modular APIs for previews, execution, diagnostics, failure reporting, and evidence downloads.
+Active implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. `notebooks/colab_run.ipynb` is the sole execution interface: it validates identified batch overrides and sequences the shared modular APIs for previews, execution, diagnostics, failure reporting, and evidence downloads. `run_experiment.py` exports shared APIs and has no CLI entry point.
 
 The canonical shared provider API is:
 
@@ -134,3 +134,13 @@ The user approved reports/progress/PROGRESS_REPORT.pdf for use. The authoritativ
 **Owners/next actions:** Project Lead maintains Git and project state; Experiment Coordinator owns later controlled comparisons; Report Lead owns future report revisions.
 **Due date:** progress report approved before the 16 November 2026, 13:00 Asia/Bangkok deadline.
 **Expected/current commit:** run evidence records source commit 8ecfbb36a5e1af95c33b64120491c82dd7b5d8e3; repository state publication commit to be recorded after commit.
+
+## 30 November 2026 — final controlled protocol prepared
+
+The final validation protocol is frozen in `docs/FINAL_EXPERIMENT_PROTOCOL.md`: 20 epochs; independent prespecified LR sweeps; linear probe, fine-tuning, and random-initialization strategies at fixed 1% and full 100% training data; seeds 42/123/2026 for selected configurations; and a 100%-data augmentation ablation for the best validation strategy. The notebook composer generates the first batch of 18 neural LR-selection runs plus two deterministic majority baselines. Configuration/evidence now records condition, stage, seed role, data scale, augmentation, and model initialization. The test split remains locked and is not part of this implementation stage.
+
+**Next action:** Project Lead reviews and pushes this protocol implementation, updates the notebook to the reviewed commit pin, then runs the generated LR-selection batch on a Colab T4. No LR may be selected and no confirmation matrix may be generated until that evidence is validated.
+
+## 2 December 2026 — Stage A continuation handoff recorded
+
+`docs/EXPERIMENT_STAGE_HANDOFF.md` records the currently configured 20-run Stage A batch, evidence-completion checks, the six independent LR decisions to make after the batch, the 12-run Stage B confirmation matrix, the later five-run augmentation stage, and the final authorized test gate. The decision table remains intentionally blank until complete Stage A evidence is validated.

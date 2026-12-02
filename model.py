@@ -1,4 +1,4 @@
-"""Create the pretrained eight-class ResNet-18 used by neural modes."""
+"""Create the pretrained or randomly initialized eight-class ResNet-18."""
 
 import torch
 from torch import nn
@@ -6,14 +6,16 @@ from torchvision.models import ResNet18_Weights, resnet18
 
 
 def create_model(num_classes=8, mode="finetune"):
-    """Return ImageNet-pretrained ResNet-18 with an eight-class output layer.
+    """Return the configured ResNet-18 with an eight-class output layer.
 
-    ``linear_probe`` freezes every backbone parameter; ``finetune`` leaves all
-    parameters trainable. The majority baseline does not create a model.
+    ``linear_probe`` freezes an ImageNet-pretrained backbone; ``finetune``
+    updates that pretrained backbone; ``scratch`` initializes all weights
+    randomly and leaves them trainable. The majority baseline has no model.
     """
-    if mode not in {"linear_probe", "finetune"}:
-        raise ValueError("Model creation is only valid for linear_probe or finetune.")
-    model = resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)
+    if mode not in {"linear_probe", "finetune", "scratch"}:
+        raise ValueError("Model creation is valid only for linear_probe, finetune, or scratch.")
+    weights = None if mode == "scratch" else ResNet18_Weights.IMAGENET1K_V1
+    model = resnet18(weights=weights)
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     if mode == "linear_probe":
         for parameter in model.parameters():

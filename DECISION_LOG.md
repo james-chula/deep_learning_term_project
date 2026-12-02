@@ -39,4 +39,8 @@ The fixed 1% subset path is resolved from the audit manifest subset_manifest fie
 
 ## 30 November 2026 — clarify notebook as experiment composer
 
-The Colab notebook is intentionally an interactive experiment composer, not merely a thin launcher. It owns reviewed-source setup, validated identified batches, stage sequencing, previews, status and failure isolation, and evidence downloads. It must continue to call the modular Python APIs for safety-critical dataset construction, models, training/validation, metrics, selected-checkpoint evaluation, diagnostics, and evidence rules. The direct CLI remains the single-run T4 interface.
+The Colab notebook is intentionally an interactive experiment composer, not merely a thin launcher. It owns reviewed-source setup, validated identified batches, stage sequencing, previews, status and failure isolation, and evidence downloads. It must continue to call the modular Python APIs for safety-critical dataset construction, models, training/validation, metrics, selected-checkpoint evaluation, diagnostics, and evidence rules.
+
+## 2 December 2026 — notebook becomes sole execution interface
+
+CLI support was dropped. `notebooks/colab_run.ipynb` is the sole execution interface, while `run_experiment.py` only exports shared workflow APIs. The former `main()` and `__main__` entry point were removed.

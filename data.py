@@ -12,18 +12,23 @@ from torchvision import transforms
 from bloodmnist_baselines import build_provider_datasets
 
 
-def make_transforms(image_size):
-    """Resize official 28px images exactly once to 224px."""
+def make_transforms(image_size, augmentation_policy):
+    """Build the prespecified train transform and deterministic validation transform."""
     if image_size != 224:
         raise ValueError("The approved workflow resizes 28px BloodMNIST images to 224px.")
+    if augmentation_policy not in {"none", "proposal"}:
+        raise ValueError("augmentation_policy must be 'none' or 'proposal'.")
     normalize = transforms.Normalize(mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225))
-    return (
-        transforms.Compose([
-            transforms.Resize((image_size, image_size)),
+    train_steps = [transforms.Resize((image_size, image_size))]
+    if augmentation_policy == "proposal":
+        train_steps.extend([
             transforms.RandomHorizontalFlip(),
-            transforms.ToTensor(),
-            normalize,
-        ]),
+            transforms.RandomVerticalFlip(),
+            transforms.RandomRotation(15),
+        ])
+    train_steps.extend([transforms.ToTensor(), normalize])
+    return (
+        transforms.Compose(train_steps),
         transforms.Compose([
             transforms.Resize((image_size, image_size)),
             transforms.ToTensor(),
@@ -34,7 +39,9 @@ def make_transforms(image_size):
 
 def get_data_loaders(config):
     """Return train/validation loaders and the provider's locked-test provenance."""
-    train_transform, validation_transform = make_transforms(config["image_size"])
+    train_transform, validation_transform = make_transforms(
+        config["image_size"], config["augmentation_policy"]
+    )
     audit_path = Path(config["audit_manifest_path"])
     subset_path = None
     if config["use_fixed_1pct_subset"]:

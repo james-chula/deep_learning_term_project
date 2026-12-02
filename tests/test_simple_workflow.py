@@ -19,15 +19,37 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
 
     def test_three_modes_and_locked_test_policy(self):
         config = self.read("config.py")
-        runner = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
         provider = self.read("src/bloodmnist_baselines/data.py")
         self.assertIn("majority", config)
         self.assertIn("linear_probe", config)
         self.assertIn("finetune", config)
-        self.assertIn('"test_evaluated": False', runner)
+        self.assertIn("scratch", config)
+        self.assertIn('\\"test_evaluated\\": False', notebook)
         self.assertIn('"test_policy": "locked_not_loaded"', provider)
         self.assertNotIn('split="test"', provider)
         self.assertNotIn("include_test", provider)
+
+    def test_scratch_and_augmentation_controls_are_explicit(self):
+        config = self.read("config.py")
+        model = self.read("model.py")
+        data = self.read("data.py")
+        runner = self.read("run_experiment.py")
+        self.assertIn('"augmentation_policy": "none"', config)
+        self.assertIn('None if mode == "scratch"', model)
+        self.assertIn('transforms.RandomVerticalFlip()', data)
+        self.assertIn('transforms.RandomRotation(15)', data)
+        self.assertIn('"random_weights_none"', runner)
+
+    def test_controlled_run_metadata_is_recorded(self):
+        config = self.read("config.py")
+        runner = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
+        for field in ["condition_id", "experiment_stage", "seed_role", "augmentation_policy"]:
+            self.assertIn(field, config)
+            self.assertIn(field, runner)
+            self.assertIn(field, notebook)
+        self.assertIn("experiment_context(CONFIG)", notebook)
 
     def test_fixed_subset_cannot_fallback(self):
         source = self.read("data.py")
@@ -47,18 +69,29 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         train = source.index("BloodMNIST(split=\"train\"")
         self.assertLess(mkdir, train)
 
+    def test_linear_probe_keeps_frozen_backbone_in_eval_mode(self):
+        training = self.read("train.py")
+        runner = self.read("run_experiment.py")
+        self.assertIn("model.eval()", training)
+        self.assertIn("model.fc.train()", training)
+        self.assertIn('freeze_backbone=(mode == "linear_probe")', runner)
+
     def test_neural_selection_is_validation_macro_f1(self):
         source = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
         self.assertIn('if validation_result["macro_f1"] > best_f1:', source)
         self.assertIn('"best_model.pt"', source)
-        self.assertIn('"metrics.json"', source)
+        self.assertIn('\\"metrics.json\\"', notebook)
         self.assertIn('"learning_curves.png"', source)
 
     def test_notebook_composes_shared_workflow_apis(self):
         notebook = json.loads((ROOT / "notebooks/colab_run.ipynb").read_text(encoding="utf-8"))
         text = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
         self.assertIn("assert len(COMMIT) == 40", text)
-        self.assertIn("python run_experiment.py", text)
+        self.assertIn("notebook is the sole execution interface", text)
+        runner = self.read("run_experiment.py")
+        self.assertNotIn("def main(", runner)
+        self.assertNotIn('if __name__ == "__main__":', runner)
         self.assertNotIn("DataLoader(", text)
         self.assertNotIn("resnet18(", text)
         for stage in [
@@ -74,6 +107,12 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
             self.assertIn(shared_api, text)
         self.assertIn("RUN_CONFIGS", text)
         self.assertIn("validate_run_configs", text)
+        self.assertIn('"scratch"', text)
+        self.assertIn("allowed_augmentation", text)
+        self.assertIn('"scratch": [0.0001, 0.001, 0.01]', text)
+        self.assertIn('DATA_SCALES = [("1pct", True), ("100pct", False)]', text)
+        self.assertIn('print(f"Planned runs: {len(run_plan)}")', text)
+        self.assertIn("pd.DataFrame(run_plan)", text)
         self.assertIn("def run_one(", text)
         self.assertIn("FAILED [{run_id}]", text)
         self.assertIn("Failed run IDs:", text)
@@ -87,7 +126,7 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn('checkpoint_path = Path(output_folder) / "best_model.pt"', source)
         self.assertIn("def save_validation_diagnostics", source)
         self.assertIn("def create_artifact_zip", source)
-        self.assertIn("evaluate_best_checkpoint(mode, validation_loader", source)
+        self.assertIn('checkpoint_path = Path(output_folder) / "best_model.pt"', source)
 
 
 class ProviderAuditValidationTests(unittest.TestCase):

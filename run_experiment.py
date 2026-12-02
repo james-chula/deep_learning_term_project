@@ -1,12 +1,8 @@
-"""Compose one approved BloodMNIST validation-only run on a T4.
+"""Shared APIs for the Colab BloodMNIST validation-only workflow.
 
-Direct CLI:
-    PYTHONPATH=src python run_experiment.py
-
-The Colab notebook also composes these modular APIs stage by stage for identified
-batches, previews, diagnostics, and evidence downloads. Sequence: T4 check ->
-seed -> train/validation data -> selected mode -> validate -> save evidence. No
-test split is loaded, requested, or evaluated.
+The Colab notebook composes these APIs stage by stage for identified batches,
+previews, diagnostics, and evidence downloads. No test split is loaded,
+requested, or evaluated.
 """
 import csv
 import json
@@ -14,18 +10,16 @@ import random
 import subprocess
 import os
 import shutil
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import torch
-from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+from sklearn.metrics import classification_report, confusion_matrix, f1_score, roc_auc_score
 
 from config import CONFIG
-from data import get_data_loaders
-from model import create_model, majority_probabilities
-from train import train_one_epoch, validate, validate_majority
+from model import create_model
+from train import train_one_epoch, validate
 
 
 def set_seed(seed):
@@ -60,9 +54,34 @@ def package_versions():
     import torchvision
     return {
         "python": __import__("sys").version,
-        "torch": torch.__version__, "torchvision": torchvision.__version__,
-        "medmnist": medmnist.__version__, "scikit_learn": sklearn.__version__,
-        "matplotlib": matplotlib.__version__, "resnet18_weights": "IMAGENET1K_V1",
+        "torch": torch.__version__,
+        "torchvision": torchvision.__version__,
+        "medmnist": medmnist.__version__,
+        "scikit_learn": sklearn.__version__,
+        "matplotlib": matplotlib.__version__,
+    }
+
+## reporting purpose
+def model_initialization(mode):
+    """Return explicit model-weight provenance for evidence metadata."""
+    if mode == "majority":
+        return "not_applicable"
+    if mode == "scratch":
+        return "random_weights_none"
+    if mode in {"linear_probe", "finetune"}:
+        return "imagenet1k_v1"
+    raise ValueError(f"Unknown mode: {mode}")
+
+## reporting purpose
+def experiment_context(config):
+    """Summarize what this run changes and why it is being run."""
+    return {
+        "condition_id": config["condition_id"],
+        "experiment_stage": config["experiment_stage"],
+        "seed_role": config["seed_role"],
+        "training_fraction": "1pct" if config["use_fixed_1pct_subset"] else "100pct",
+        "augmentation_policy": config["augmentation_policy"],
+        "model_initialization": model_initialization(config["mode"]),
     }
 
 
@@ -113,37 +132,114 @@ def validation_metrics(labels, predictions, probabilities=None):
     labels = np.asarray(labels, dtype=np.int64)
     predictions = np.asarray(predictions, dtype=np.int64)
     classes = list(range(CONFIG["num_classes"]))
-    report = classification_report(labels, predictions, labels=classes, output_dict=True, zero_division=0)
+    ## this returns
+    ## {'label 1': {'precision':0.5,
+    ##              'recall':1.0,
+    ##              'f1-score':0.67,
+    ##              'support':1},
+    ##  'label 2': { ... },
+    ##   ...
+    ## }
+    report = classification_report(
+        labels,
+        predictions,
+        labels=classes,
+        output_dict=True,
+        zero_division=0,
+    )
+    per_class = []
+    for class_index in classes:
+        class_report = report[str(class_index)]
+        per_class.append({
+            "class_index": class_index,
+            "support": int(class_report["support"]),
+            "precision": float(class_report["precision"]),
+            "recall": float(class_report["recall"]),
+            "f1": float(class_report["f1-score"]),
+        })
+
     result = {
         "accuracy": float((labels == predictions).mean()),
-        "macro_f1": float(__import__("sklearn.metrics", fromlist=["f1_score"]).f1_score(labels, predictions, labels=classes, average="macro", zero_division=0)),
-        "per_class": [{"class_index": index, "support": int(report[str(index)]["support"]), "precision": float(report[str(index)]["precision"]), "recall": float(report[str(index)]["recall"]), "f1": float(report[str(index)]["f1-score"])} for index in classes],
+        "macro_f1": float(f1_score(
+            labels,
+            predictions,
+            labels=classes,
+            average="macro",
+            zero_division=0,
+        )),
+        "per_class": per_class,
     }
     if probabilities is not None:
         try:
-            result["macro_ovr_roc_auc"] = float(roc_auc_score(labels, probabilities, labels=classes, multi_class="ovr", average="macro"))
+            result["macro_ovr_roc_auc"] = float(roc_auc_score(
+                labels,
+                probabilities,
+                labels=classes,
+                multi_class="ovr",
+                average="macro",
+            ))
         except ValueError:
             result["macro_ovr_roc_auc"] = None
     return result
 
 
 def train_neural_mode(mode, train_loader, validation_loader, device, output_folder):
+    """Train one neural strategy and keep its best validation checkpoint."""
     model = create_model(CONFIG["num_classes"], mode).to(device)
-    optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=CONFIG["learning_rate"], weight_decay=CONFIG["weight_decay"])
+    trainable_parameters = (
+        parameter for parameter in model.parameters() if parameter.requires_grad
+    )
+    optimizer = torch.optim.AdamW(
+        trainable_parameters,
+        lr=CONFIG["learning_rate"],
+        weight_decay=CONFIG["weight_decay"],
+    )
     loss_function = torch.nn.CrossEntropyLoss()
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=CONFIG["epochs"])
-    best_f1, best_epoch, history = -1.0, None, []
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=CONFIG["epochs"],
+    )
+    best_f1 = -1.0
+    best_epoch = None
     best_metrics = None
+    history = []
     for epoch in range(1, CONFIG["epochs"] + 1):
-        train_result = train_one_epoch(model, train_loader, optimizer, loss_function, device)
-        validation_result = validate(model, validation_loader, loss_function, device)
-        row = {"epoch": epoch, "train_loss": train_result["loss"], "train_accuracy": train_result["accuracy"], "validation_loss": validation_result["loss"], "validation_accuracy": validation_result["accuracy"], "validation_macro_f1": validation_result["macro_f1"], "learning_rate": optimizer.param_groups[0]["lr"]}
+        train_result = train_one_epoch(
+            model,
+            train_loader,
+            optimizer,
+            loss_function,
+            device,
+            freeze_backbone=(mode == "linear_probe"),
+        )
+        validation_result = validate(
+            model,
+            validation_loader,
+            loss_function,
+            device,
+        )
+        row = {
+            "epoch": epoch,
+            "train_loss": train_result["loss"],
+            "train_accuracy": train_result["accuracy"],
+            "validation_loss": validation_result["loss"],
+            "validation_accuracy": validation_result["accuracy"],
+            "validation_macro_f1": validation_result["macro_f1"],
+            "learning_rate": optimizer.param_groups[0]["lr"],
+        }
         history.append(row)
-        save_checkpoint(output_folder / "last_model.pt", {"epoch": epoch, "model_state_dict": model.state_dict()})
+        save_checkpoint(
+            output_folder / "last_model.pt",
+            {"epoch": epoch, "model_state_dict": model.state_dict()},
+        )
         if validation_result["macro_f1"] > best_f1:
-            best_f1, best_epoch = validation_result["macro_f1"], epoch
+            best_f1 = validation_result["macro_f1"]
+            best_epoch = epoch
             best_metrics = validation_result
-            save_checkpoint(output_folder / "best_model.pt", {"epoch": epoch, "model_state_dict": model.state_dict()})
+            save_checkpoint(
+                output_folder / "best_model.pt",
+                {"epoch": epoch, "model_state_dict": model.state_dict()},
+            )
         scheduler.step()
     save_history(history, output_folder)
     save_plot(history, output_folder)
@@ -174,7 +270,7 @@ def display_class_name(class_id, class_names):
 
 def evaluate_best_checkpoint(mode, validation_loader, device, output_folder):
     """Reload and evaluate the macro-F1-selected neural checkpoint on validation."""
-    if mode not in {"linear_probe", "finetune"}:
+    if mode not in {"linear_probe", "finetune", "scratch"}:
         raise ValueError("Best-checkpoint evaluation applies only to neural modes.")
     checkpoint_path = Path(output_folder) / "best_model.pt"
     if not checkpoint_path.is_file():
@@ -280,46 +376,3 @@ def create_artifact_zip(output_folder):
     folder = Path(output_folder)
     archive = shutil.make_archive(str(folder), "zip", root_dir=folder.parent, base_dir=folder.name)
     return Path(archive)
-
-def main():
-    """CLI-compatible full run; the notebook exposes the same calls stage by stage."""
-    mode = CONFIG["mode"]
-    if mode not in {"majority", "linear_probe", "finetune"}:
-        raise ValueError("CONFIG['mode'] must be majority, linear_probe, or finetune.")
-    gpu_name = require_t4()
-    set_seed(CONFIG["seed"])
-    started = time.time()
-    output_folder = make_output_folder()
-    train_loader, validation_loader, provider_metadata = get_data_loaders(CONFIG)
-    metadata = {"config": CONFIG, "provider": provider_metadata, "git_commit": current_commit(), "gpu": gpu_name, "package_versions": package_versions(), "test_evaluated": False, "test_policy": "locked_not_loaded"}
-    save_json(output_folder / "run_metadata.json", metadata)
-    save_json(output_folder / "config.json", CONFIG)
-
-    if mode == "majority":
-        train_labels = []
-        for _, labels in train_loader:
-            train_labels.extend(labels.view(-1).tolist())
-        probabilities, majority_class = majority_probabilities(train_labels, len(validation_loader.dataset), CONFIG["num_classes"])
-        selected_result = validate_majority(probabilities, validation_loader)
-        selected_result["probabilities"] = probabilities.numpy()
-        best_epoch = None
-        extra_summary = {"majority_class": majority_class}
-    else:
-        train_neural_mode(mode, train_loader, validation_loader, torch.device("cuda"), output_folder)
-        _, best_epoch, selected_result = evaluate_best_checkpoint(mode, validation_loader, torch.device("cuda"), output_folder)
-        extra_summary = {}
-
-    metrics = validation_metrics(selected_result["labels"], selected_result["predictions"], selected_result.get("probabilities"))
-    summary = {"mode": mode, "best_epoch": best_epoch, "best_validation_macro_f1": metrics["macro_f1"], "runtime_seconds": time.time() - started, "test_evaluated": False, **extra_summary}
-    save_json(output_folder / "metrics.json", metrics)
-    save_json(output_folder / "summary.json", summary)
-    class_names = class_names_from_audit(CONFIG["audit_manifest_path"])
-    save_validation_diagnostics(selected_result["labels"], selected_result["predictions"], metrics, validation_loader, class_names, output_folder)
-    archive = create_artifact_zip(output_folder)
-    print("Saved validation-only evidence to", output_folder)
-    print("Saved artifact archive to", archive)
-    print(summary)
-
-
-if __name__ == "__main__":
-    main()
