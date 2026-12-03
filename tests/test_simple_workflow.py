@@ -218,7 +218,10 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn("Stage D final test run", notebook)
         self.assertIn("STAGE_D_FINAL_TEST_CLAIMED", notebook)
         self.assertIn("Do not rerun after results are observed", notebook)
-        self.assertIn("set(uploaded) == expected_archives", notebook)
+        self.assertIn("STAGE_D_INPUT_DIR", notebook)
+        self.assertIn('Path(\\\"/content\\\")', notebook)
+        self.assertIn("missing_archives", notebook)
+        self.assertIn("archive_paths = [STAGE_D_INPUT_DIR", notebook)
 
     def test_diagnostic_plots_use_display_class_names(self):
         source = self.read("run_experiment.py")
