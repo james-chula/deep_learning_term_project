@@ -101,14 +101,17 @@ Stage A and Stage B recorded different source commits, but comparison of those c
 
 ## Stage C: augmentation comparison
 
-The notebook now activates three `augmentation_selection` runs for `finetune`, 100% data, `augmentation_policy="proposal"`, seed 2026, and LRs 0.00001, 0.0001, and 0.001.
+The three `augmentation_selection` runs for `finetune`, 100% data, `augmentation_policy="proposal"`, and seed 2026 all succeeded on Tesla T4 at recorded source commit `84f33202d63e480c4782d463c0d8c5ba58d013de`. Archive integrity, required artifacts, controlled configuration, selected-checkpoint metrics, deterministic validation ordering, validation-output schema, and locked-test evidence passed validation.
 
-After those three runs:
+| Augmented LR | Validation accuracy | Validation macro-F1 | Macro OvR ROC-AUC | Best epoch |
+|---:|---:|---:|---:|---:|
+| 0.00001 | 0.970210 | 0.967402 | 0.999035 | 14 |
+| 0.0001 | 0.981308 | 0.980133 | 0.999549 | 18 |
+| **0.001** | **0.981893** | **0.980249** | 0.999496 | 17 |
 
-1. Select the augmented LR by validation macro-F1, resolving an exact tie by lower LR.
-2. Run the selected augmented configuration at seeds 42 and 123.
-3. Reuse its selected seed-2026 augmentation run as the third result.
-4. Compare augmentation `none` versus `proposal` using three-seed mean and sample standard deviation.
+By the frozen rule, LR **0.001** is selected because it has the highest seed-2026 validation macro-F1. The difference from LR 0.0001 is small but not an exact tie, so the lower-LR tie-break does not apply. This decision was made without test data.
+
+The notebook preserves the three selection runs in `RUN_CONFIGS_STAGE_C_SELECTION` and activates `RUN_CONFIGS_STAGE_C_CONFIRMATION`, containing only seeds 42 and 123 at LR 0.001. The selected seed-2026 run is reused as the third result. After both confirmation runs are validated, compare augmentation `none` versus `proposal` using three-seed mean and sample standard deviation.
 
 This stage adds **5 neural runs** when the existing unaugmented arm is reused: three augmented LR-selection runs plus two seed-confirmation runs.
 
@@ -136,8 +139,8 @@ Across the complete plan, eligible reuse gives 35 neural validation executions, 
 
 ## Next checklist
 
-1. Review the displayed 12-run Stage B plan before training.
-2. Run Stage B on a T4 and retain all per-run ZIPs plus `batch_results.json`.
-3. Validate Stage B evidence and combine each seed-42/123 result with its matching selected Stage A seed-2026 result.
-4. Compute three-seed means and sample standard deviations.
-5. Select the best 100%-data strategy by the frozen rule before configuring Stage C.
+1. Review the displayed two-run Stage C confirmation plan before training.
+2. Run seeds 42 and 123 on a T4 and retain both per-run ZIPs plus `batch_results.json`.
+3. Validate both runs and combine them with the selected augmented seed-2026 LR-0.001 run.
+4. Compute the augmented three-seed mean and sample standard deviation.
+5. Compare `proposal` against the existing `none` result, record the validation-selected headline condition, and prepare—but do not bypass—the final-test authorization gate.

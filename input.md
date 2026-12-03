@@ -26,6 +26,6 @@ These are the source documents that define the project requirements and approved
 
 Use the course specification and proposal feedback as the primary external requirements. Use the approved progress report as the accepted record of previously reported progress. For current implementation status, protocol decisions, and approved evidence, consult [`PROJECT_STATE.md`](PROJECT_STATE.md), [`DECISION_LOG.md`](DECISION_LOG.md), and [`docs/FINAL_EXPERIMENT_PROTOCOL.md`](docs/FINAL_EXPERIMENT_PROTOCOL.md).
 
-For experiment-stage progression, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records validated Stage A LR decisions, Stage B three-seed results, the active Stage C augmentation selection, and the final-test gate.
+For experiment-stage progression, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records validated Stage A LR decisions, Stage B three-seed results, the selected Stage C augmented LR, active augmentation confirmation, and the final-test gate.
 
 Do not treat drafts, static checks, pilot runs, or unreviewed artifacts as approved experimental results.

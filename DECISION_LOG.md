@@ -56,3 +56,7 @@ All 20 Stage A runs succeeded and passed archive, evidence, provenance, configur
 ## 3 December 2026 — Stage B selects fine-tuning for augmentation
 
 All 12 Stage B runs succeeded and passed evidence checks. At 100% data, three-seed mean validation macro-F1 ± sample SD was 0.856744 ± 0.001036 for linear probe, 0.971710 ± 0.002340 for fine-tuning, and 0.966626 ± 0.004522 for scratch. Fine-tuning is selected for Stage C by the highest mean; no tie-break was required. Stage C gives 100%-data augmented fine-tuning an independent seed-2026 sweep over the proposal-prespecified LRs 0.00001, 0.0001, and 0.001.
+
+## 3 December 2026 — Stage C augmented learning rate selected
+
+All three augmentation-selection runs succeeded and passed archive, configuration, evidence, selected-checkpoint, validation-output, and locked-test checks. Seed-2026 validation macro-F1 was 0.967402 at LR 0.00001, 0.980133 at LR 0.0001, and 0.980249 at LR 0.001. LR 0.001 is selected by the highest macro-F1. The result was not an exact tie, so the lower-LR tie-break was not used. The choice is frozen for augmented confirmation; seeds 42 and 123 will be run and the selected seed-2026 result reused.

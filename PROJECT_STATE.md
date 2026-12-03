@@ -159,4 +159,8 @@ All 20 Stage A runs succeeded on Tesla T4 at recorded source commit `916a73abdc6
 
 ## 3 December 2026 — Stage B completed; Stage C selection configured
 
-All 12 Stage B runs succeeded on Tesla T4 and passed required evidence checks. Fine-tuning won the frozen 100%-data strategy selection with three-seed validation macro-F1 0.971710 ± 0.002340, versus scratch 0.966626 ± 0.004522 and linear probe 0.856744 ± 0.001036. The notebook now preserves Stage B and activates `RUN_CONFIGS_STAGE_C_SELECTION`: three 100%-data fine-tuning runs with proposal augmentation, seed 2026, and LRs 0.00001, 0.0001, and 0.001.
+All 12 Stage B runs succeeded on Tesla T4 and passed required evidence checks. Fine-tuning won the frozen 100%-data strategy selection with three-seed validation macro-F1 0.971710 ± 0.002340, versus scratch 0.966626 ± 0.004522 and linear probe 0.856744 ± 0.001036. The notebook preserves Stage B and the three 100%-data augmented fine-tuning LR-selection runs.
+
+## 3 December 2026 — Stage C LR selected; confirmation configured
+
+All three proposal-augmentation LR-selection runs succeeded on Tesla T4 and passed archive, controlled-configuration, evidence, selected-checkpoint, validation-output schema, and locked-test checks. Seed-2026 validation macro-F1 was 0.967402 at LR 0.00001, 0.980133 at LR 0.0001, and 0.980249 at LR 0.001. LR 0.001 is frozen as the augmented LR by the highest macro-F1; no exact tie occurred. The notebook preserves the sweep in `RUN_CONFIGS_STAGE_C_SELECTION` and activates two `augmentation_confirmation` runs in `RUN_CONFIGS_STAGE_C_CONFIRMATION` for seeds 42 and 123. The selected seed-2026 run will be reused as the third result.
