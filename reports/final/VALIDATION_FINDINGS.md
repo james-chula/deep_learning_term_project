@@ -161,7 +161,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 
 ## 8. Limitations and responsible interpretation
 
-1. **No final test estimate.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and reporting. The official test split remained locked and unloaded. The course requirement for a single final test reading is still pending explicit Project Lead authorization.
+1. **No final test estimate.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and reporting. The official test split remained locked and unloaded. The course requirement for a single final test reading is still pending the frozen final-test decision.
 2. **Repeated validation observations.** Seed-pooled counts reuse the same 1,712 examples and are not independent observations.
 3. **Small seed sample.** Means and sample SDs use three prespecified seeds; they do not characterize all training randomness.
 4. **Augmentation and LR are coupled.** The two augmentation arms use separately selected LRs, so their difference is not an isolated augmentation effect.
@@ -199,7 +199,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 5. **Augmentation:** The selected proposal-policy configuration has the highest validation mean, with the caveat that each arm selected its own LR.
 6. **Error lesson:** Remaining errors cluster around immature granulocytes and can be highly confident and stable across seeds.
 7. **Responsible use:** This is a benchmark study and classroom demonstration, not a diagnostic system.
-8. **Open item:** The one-time final test reading remains pending explicit authorization.
+8. **Open item:** The one-time final test reading remains pending the frozen final-test decision.
 
 ## 11. Evidence map
 
@@ -216,11 +216,11 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 | Per-class figure | `runs/validation-analysis/figures/headline_per_class_metrics.png` |
 | Confidence figure | `runs/validation-analysis/figures/headline_confidence_correct_vs_error.png` |
 | Frozen protocol and LR decisions | `docs/FINAL_EXPERIMENT_PROTOCOL.md`, `docs/EXPERIMENT_STAGE_HANDOFF.md` |
-| Test gate and frozen headline | `docs/FINAL_TEST_AUTHORIZATION.md` |
+| Test gate and frozen headline | `docs/FINAL_TEST_PLAN.md` |
 
 ## 12. Open items before submission
 
-- Obtain and record explicit Project Lead authorization before any Stage D test access; otherwise retain the validation-only limitation in the final submission.
+- Obtain and record the frozen final-test decision before any Stage D test access; otherwise retain the validation-only limitation in the final submission.
 - Add one contribution paragraph per member in that member's own words.
 - Finalize the responsible-use and AI-tool declaration with every tool and purpose.
 - Prepare a five-minute live demonstration using a permitted non-test input and a two-minute backup recording.

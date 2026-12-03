@@ -1,7 +1,7 @@
 """Get approved BloodMNIST loaders.
 
 Ordinary workflows construct only train and validation data. The isolated Stage D
-API exposes the official test split only under the recorded authorization ID.
+API exposes the official test split for the frozen final evaluation.
 """
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from pathlib import Path
 from torch.utils.data import DataLoader
 from torchvision import transforms
 
-from bloodmnist_baselines import build_authorized_test_dataset, build_provider_datasets
+from bloodmnist_baselines import build_final_test_dataset, build_provider_datasets
 
 
 def make_transforms(image_size, augmentation_policy):
@@ -79,12 +79,11 @@ def get_data_loaders(config):
     )
 
 
-def get_authorized_test_loader(*, authorization_id, audit_manifest_path, image_size=224,
-                               batch_size=64, num_workers=2):
-    """Return the deterministic official test loader for authorized Stage D only."""
+def get_final_test_loader(*, audit_manifest_path, image_size=224,
+                          batch_size=64, num_workers=2):
+    """Return the deterministic official test loader for frozen Stage D."""
     _, test_transform = make_transforms(image_size, "none")
-    dataset = build_authorized_test_dataset(
-        authorization_id=authorization_id,
+    dataset = build_final_test_dataset(
         audit_manifest_path=audit_manifest_path,
         image_size=image_size,
         test_transform=test_transform,

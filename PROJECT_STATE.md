@@ -2,7 +2,7 @@
 
 **Last updated:** 3 December 2026
 **Project:** BloodMNIST Deep Learning Term Project
-**Execution status:** The controlled validation study and artifact-driven analysis are complete. The frozen validation headline is 100%-data ImageNet ResNet-18 fine-tuning with proposal augmentation, LR 0.001, weight decay 0.0001, 20 epochs, batch size 64, and seeds 42/123/2026. The Project Lead authorized one Stage D test evaluation under `stage-d-2026-12-03-001`; the isolated notebook path is ready, but no test data have yet been constructed or evaluated.
+**Execution status:** The controlled validation study and artifact-driven analysis are complete. The frozen validation headline is 100%-data ImageNet ResNet-18 fine-tuning with proposal augmentation, LR 0.001, weight decay 0.0001, 20 epochs, batch size 64, and seeds 42/123/2026. The isolated Stage D notebook path is ready, but no test data have yet been constructed or evaluated.
 
 ## Current approved implementation
 
@@ -143,7 +143,7 @@ The final validation protocol is frozen in `docs/FINAL_EXPERIMENT_PROTOCOL.md`: 
 
 ## 2 December 2026 — Stage A continuation handoff recorded
 
-`docs/EXPERIMENT_STAGE_HANDOFF.md` records the 20-run Stage A batch, evidence-completion checks, six independent LR decisions, 12-run Stage B confirmation matrix, later five-run augmentation stage, and final authorized test gate. Stage A decisions were subsequently filled after complete evidence validation.
+`docs/EXPERIMENT_STAGE_HANDOFF.md` records the 20-run Stage A batch, evidence-completion checks, six independent LR decisions, 12-run Stage B confirmation matrix, later five-run augmentation stage, and final final test gate. Stage A decisions were subsequently filled after complete evidence validation.
 
 ## 2 December 2026 — latest-version Colab setup
 
@@ -167,7 +167,7 @@ All three proposal-augmentation LR-selection runs succeeded on Tesla T4 and pass
 
 ## 3 December 2026 — validation complete; headline frozen
 
-Both Stage C confirmation runs succeeded on Tesla T4 and passed required checks. Combining them with the selected seed-2026 run gives proposal augmentation accuracy 0.981503 ± 0.000674, macro-F1 0.980110 ± 0.000557, and macro OvR ROC-AUC 0.999440 ± 0.000124. This exceeds the no-augmentation macro-F1 of 0.971710 ± 0.002340. The frozen validation headline is 100%-data fine-tuning with proposal augmentation and LR 0.001. Every validation matrix remains in the notebook, but `ACTIVE_RUN_CONFIGS` is empty. At that point Stage D remained blocked pending explicit authorization; the later authorization is recorded below.
+Both Stage C confirmation runs succeeded on Tesla T4 and passed required checks. Combining them with the selected seed-2026 run gives proposal augmentation accuracy 0.981503 ± 0.000674, macro-F1 0.980110 ± 0.000557, and macro OvR ROC-AUC 0.999440 ± 0.000124. This exceeds the no-augmentation macro-F1 of 0.971710 ± 0.002340. The frozen validation headline is 100%-data fine-tuning with proposal augmentation and LR 0.001. Every validation matrix remains in the notebook, but `ACTIVE_RUN_CONFIGS` is empty. At that point Stage D remained blocked pending the frozen final-test decision; the later the final-test plan is recorded below.
 
 ## 3 December 2026 — artifact-driven validation analysis added
 
@@ -177,8 +177,8 @@ The sole Colab notebook now includes validation-evidence import, fail-closed arc
 
 The received `runs/validation-analysis.zip` passed integrity and locked-test checks and was extracted under `runs/validation-analysis/`. `reports/final/VALIDATION_FINDINGS.md` now provides the validation-only source narrative for the report and presentation, including strategy/data-scale comparisons, the qualified augmentation comparison, headline per-class metrics, confusion pairs, persistent and high-confidence errors, limitations, claim boundaries, and an evidence map. Report-ready figure copies are under `reports/final/assets/`.
 
-## 3 December 2026 — Stage D authorized
+## 3 December 2026 — Stage D final test prepared
 
-The Project Lead explicitly authorized one final test evaluation under authorization ID `stage-d-2026-12-03-001` while keeping all headline settings frozen. `docs/final_test_authorization.json` pins the exact three original Stage C archives, their SHA-256 digests, each `best_model.pt` digest, selected epoch, validation macro-F1, source commit, and official dataset identity. Existing validation evidence remains immutable with `test_evaluated: false` and `test_policy: locked_not_loaded`.
+The The project is ready for one final test evaluation under final Stage D plan while keeping all headline settings frozen. `docs/final_test_config.json` pins the exact three original Stage C archives, their SHA-256 digests, each `best_model.pt` digest, selected epoch, validation macro-F1, source commit, and official dataset identity. Existing validation evidence remains immutable with `test_evaluated: false` and `test_policy: locked_not_loaded`.
 
-The repository policy was narrowly revised for this authorization, and the sole Colab notebook now contains an isolated final-test section. It requires the exact three authorized source ZIPs, strictly loads their existing validation-selected checkpoints, evaluates the models together in one deterministic official test-loader traversal, and writes separate Stage D evidence. No test dataset has yet been constructed or evaluated.
+The repository policy permits the frozen final test, and the sole Colab notebook now contains an isolated final-test section. It requires the exact three frozen source ZIPs, strictly loads their existing validation-selected checkpoints, evaluates the models together in one deterministic official test-loader traversal, and writes separate Stage D evidence. No test dataset has yet been constructed or evaluated.

@@ -31,7 +31,7 @@ This study evaluates transfer learning for eight-class blood-cell image classifi
 \end{abstract}
 
 \begin{center}
-\fcolorbox{red!60!black}{red!4}{\parbox{0.94\linewidth}{\textbf{Draft status.} All reported performance is from the official validation split. The official test split has not been loaded or evaluated (\texttt{test\_evaluated: false}; \texttt{test\_policy: locked\_not\_loaded}). The required one-time test reading remains pending explicit Project Lead authorization.}}
+\fcolorbox{red!60!black}{red!4}{\parbox{0.94\linewidth}{\textbf{Draft status.} All reported performance is from the official validation split. The official test split has not been loaded or evaluated (\texttt{test\_evaluated: false}; \texttt{test\_policy: locked\_not\_loaded}). The required one-time test reading remains pending the frozen final-test decision.}}
 \end{center}
 
 \section{Problem}
@@ -227,14 +227,14 @@ Incorrect, confidence $\geq0.99$ & 11 & --- & 11.6\%\\ \bottomrule
 \end{figure}
 
 \subsection{Single test-set reading}
-The validation-selected headline condition is frozen: full-data ImageNet ResNet-18 fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. However, the Project Lead has not authorized Stage D. The provider exposes only official training and validation splits, and the analysis manifest records \texttt{test\_evaluated: false}. Consequently, this draft contains no test number. \pending{After explicit authorization, insert exactly one three-seed test reading of the frozen checkpoints, with mean and sample SD, and make no test-driven changes or reruns.}
+The validation-selected headline condition is frozen: full-data ImageNet ResNet-18 fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. However, the Project Lead has not final Stage D. The provider exposes only official training and validation splits, and the analysis manifest records \texttt{test\_evaluated: false}. Consequently, this draft contains no test number. \pending{After the frozen final-test decision, insert exactly one three-seed test reading of the frozen checkpoints, with mean and sample SD, and make no test-driven changes or reruns.}
 
 \section{Discussion and Limitations}
 The controlled validation evidence supports three bounded conclusions. First, task-specific adaptation matters: fine-tuning clearly exceeds the frozen probe at both data scales. Second, data availability matters for all strategies, with especially high instability for scratch training in the 120-image condition. Third, the selected augmented fine-tuning configuration produces the strongest validation result, although its LR differs from the selected unaugmented arm. The strongest aggregate model is not uniformly perfect: immature-granulocyte errors dominate the remaining failure pattern, and repeated high-confidence mistakes show why aggregate metrics and confidence thresholds are insufficient.
 
 Several limitations constrain interpretation. Validation serves multiple roles---LR selection, checkpoint selection, strategy selection, augmentation selection, and current reporting---so it is optimistic relative to an untouched final test. Three seeds provide required spread but cannot characterize all optimization variability. The augmentation contrast couples policy and selected LR. Pooled errors are repeated observations of the same examples. The official low-resolution source limits available morphology, and patient identifiers are unavailable for independent leakage verification. Finally, a curated benchmark cannot establish generalization across laboratories, populations, devices, staining, preparation, or disease contexts.
 
-The report will remain explicitly validation-only unless the gated final reading is authorized. Even after a test reading, the evidence would support benchmark performance rather than clinical validity. External validation, calibration analysis, robustness testing, and human-factor evaluation would be required before considering any practical medical setting.
+The report will remain explicitly validation-only until the final reading is completed. Even after a test reading, the evidence would support benchmark performance rather than clinical validity. External validation, calibration analysis, robustness testing, and human-factor evaluation would be required before considering any practical medical setting.
 
 \section{Responsible Use and AI-Tool Declaration}
 BloodMNIST is used for attributed educational research under CC BY 4.0~\cite{medmnistlicense}. People could be affected if a benchmark classifier were mistaken for a diagnostic tool, especially when morphologically related classes are confused with high confidence. The model must not be used for diagnosis, treatment, triage, autonomous review, or any patient-care decision. Demonstrations must identify outputs as model predictions on a curated benchmark and must not imply clinical approval.
@@ -289,7 +289,7 @@ Weight decay & 0.0001\\
 Seeds & 42, 123, 2026 for selected conditions; seed 2026 for LR selection\\
 Checkpoint rule & Highest validation macro-F1 per seed; report reloaded \texttt{best\_model.pt}\\
 Compute & Google Colab NVIDIA Tesla T4 for reviewed neural evidence\\
-Test policy & Locked and not loaded pending explicit Stage D authorization\\ \bottomrule
+Test policy & Locked and not loaded pending the final Stage D reading\\ \bottomrule
 \end{tabularx}
 \end{table}
 
@@ -325,6 +325,6 @@ Proposal & Resize; random horizontal and vertical flips; random rotation up to $
 \subsection{Evidence and reproduction}
 The sole execution interface is \texttt{notebooks/colab\_run.ipynb}. The notebook preserves every completed validation matrix, records source commits in run evidence, and has no active training configurations after validation completion. Derived report evidence is in \texttt{runs/validation-analysis.zip}; its SHA-256 is \texttt{be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd}. The package contains the included-run table, seven-condition summary, seed-level and aggregate per-class tables, headline error records, source archive hashes, and the figures used here. The analysis manifest explicitly records validation-only scope and the locked-test policy.
 
-\pending{Before submission, add the final README reproduction instruction, headline-weight location or download link, final test evidence if authorized, and final source commit.}
+\pending{Before submission, add the final README reproduction instruction, headline-weight location or download link, final test evidence when run, and final source commit.}
 
 \end{document}

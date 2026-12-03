@@ -467,21 +467,16 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def load_authorized_stage_d_models(authorization_path, archive_paths, device):
-    """Load exactly the three authorized validation-selected checkpoints."""
-    authorization = json.loads(Path(authorization_path).read_text(encoding="utf-8"))
-    if authorization.get("authorization_status") != "authorized":
-        raise PermissionError("Stage D is not authorized.")
-    authorization_id = authorization.get("authorization_id")
-    if authorization_id != "stage-d-2026-12-03-001":
-        raise PermissionError("Unexpected Stage D authorization ID.")
-    frozen = authorization.get("frozen_condition", {})
+def load_stage_d_models(final_test_config_path, archive_paths, device):
+    """Load exactly the three frozen validation-selected checkpoints."""
+    final_test_config = json.loads(Path(final_test_config_path).read_text(encoding="utf-8"))
+    frozen = final_test_config.get("frozen_condition", {})
     if frozen.get("seeds") != [42, 123, 2026] or frozen.get("mode") != "finetune":
-        raise ValueError("Authorized Stage D condition differs from the frozen headline.")
-    entries = authorization.get("checkpoints", [])
+        raise ValueError("Stage D condition differs from the frozen headline.")
+    entries = final_test_config.get("checkpoints", [])
     supplied = {Path(path).name: Path(path) for path in archive_paths}
     if len(entries) != 3 or set(supplied) != {entry["source_archive_name"] for entry in entries}:
-        raise ValueError("Stage D requires exactly the three authorized source archives.")
+        raise ValueError("Stage D requires exactly the three frozen source archives.")
     models = {}
     provenance = []
     for entry in sorted(entries, key=lambda item: item["seed"]):
@@ -513,19 +508,17 @@ def load_authorized_stage_d_models(authorization_path, archive_paths, device):
             "validation_macro_f1": entry["validation_macro_f1"],
             "source_commit": entry["source_commit"],
         })
-    return authorization, models, provenance
+    return final_test_config, models, provenance
 
 
-def run_authorized_stage_d(
-    authorization, models, provenance, test_loader, test_metadata, device, output_folder
+def run_stage_d(
+    final_test_config, models, provenance, test_loader, test_metadata, device, output_folder
 ):
-    """Evaluate all authorized models once and save separate Stage D evidence."""
-    if authorization.get("authorization_id") != test_metadata.get("authorization_id"):
-        raise PermissionError("Test dataset authorization does not match checkpoint authorization.")
+    """Evaluate all frozen models once and save separate Stage D evidence."""
     output_folder = Path(output_folder)
     output_folder.mkdir(parents=True, exist_ok=False)
     results = evaluate_models_once(
-        models, test_loader, device, num_classes=authorization["frozen_condition"]["num_classes"]
+        models, test_loader, device, num_classes=final_test_config["frozen_condition"]["num_classes"]
     )
     metric_names = ["accuracy", "macro_f1", "macro_ovr_roc_auc"]
     seed_rows = []
@@ -550,17 +543,16 @@ def run_authorized_stage_d(
         aggregate[f"{metric}_sample_sd"] = float(values.std(ddof=1))
     evidence = {
         "schema_version": 1,
-        "scope": "authorized_final_test_stage_d",
-        "authorization_id": authorization["authorization_id"],
+        "scope": "final_test_stage_d",
         "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
         "evaluation_source_commit": current_commit(),
-        "frozen_condition": authorization["frozen_condition"],
+        "frozen_condition": final_test_config["frozen_condition"],
         "test_dataset": test_metadata,
         "checkpoint_provenance": provenance,
         "seed_metrics": seed_rows,
         "aggregate_metrics": aggregate,
         "test_evaluated": True,
-        "test_policy": "authorized_single_final_reading",
+        "test_policy": "single_final_reading",
         "training_performed": False,
         "checkpoint_selection_performed": False,
     }

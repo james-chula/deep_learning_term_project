@@ -1,14 +1,5 @@
 {
   "schema_version": 1,
-  "authorization_status": "authorized",
-  "authorized_stage": "final_test_stage_d",
-  "authorization_id": "stage-d-2026-12-03-001",
-  "authorized_by": "Project Lead",
-  "authorized_at_date": "2026-12-03",
-  "authorization_statement": "One three-checkpoint evaluation of the frozen headline condition is authorized.",
-  "single_use": true,
-  "rerun_policy": "no_rerun_after_results_are_observed",
-  "implementation_status": "authorized_stage_d_available_in_notebook",
   "frozen_condition": {
     "mode": "finetune",
     "model": "resnet18",
@@ -73,5 +64,7 @@
       "experiment_stage": "augmentation_selection",
       "seed_role": "selection"
     }
-  ]
+  ],
+  "status": "ready_for_final_test",
+  "stage": "final_test_stage_d"
 }

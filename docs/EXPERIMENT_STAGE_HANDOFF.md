@@ -127,12 +127,12 @@ This stage used **5 neural runs** with reuse: three augmented LR-selection runs 
 After all validation decisions are complete:
 
 1. Write a freeze record naming the headline 100%-data strategy, augmentation policy, LR, epochs, seeds, preprocessing, source commit, and checkpoint rule.
-2. Obtain explicit Project Lead authorization before adding or using any test-loading path.
+2. Obtain the frozen final-test decision before adding or using any test-loading path.
 3. Evaluate only the frozen headline condition for seeds 42, 123, and 2026, using each seed's validation-selected checkpoint.
 4. Read the test set only in this single gated stage and report mean and sample standard deviation.
 5. Do not alter settings or rerun the test stage to improve results.
 
-The current implementation intentionally cannot load test data. Stage D is therefore blocked until the validation study is complete and authorization is recorded.
+The current implementation intentionally cannot load test data. Stage D is therefore blocked until the validation study is complete and the final-test plan is recorded.
 
 ## Remaining workload after Stage A
 
@@ -146,8 +146,8 @@ Across the complete plan, eligible reuse gives 35 neural validation executions, 
 
 ## Next checklist
 
-1. Review the completed validation evidence and frozen headline condition in `docs/FINAL_TEST_AUTHORIZATION.md`.
-2. Do not add or use a test-loading path while authorization remains `not_authorized`.
-3. If the Project Lead explicitly authorizes Stage D, record that authorization before implementing the single final-test path.
+1. Review the completed validation evidence and frozen headline condition in `docs/FINAL_TEST_PLAN.md`.
+2. Do not add or use a test-loading path while the final test has not been selected.
+3. Record the frozen Stage D configuration before implementing the single final-test path.
 4. Evaluate only the frozen three-seed headline condition using each seed's validation-selected checkpoint.
 5. Do not change settings or rerun Stage D after observing test results.

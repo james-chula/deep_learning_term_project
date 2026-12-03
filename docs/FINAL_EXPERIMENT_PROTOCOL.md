@@ -77,7 +77,7 @@ Failed runs remain in the batch manifest and are rerun with the same condition I
 
 ## Freeze and single final test stage
 
-After validation aggregation, write a freeze record naming the headline 100%-data strategy, augmentation policy, LR, epochs, seeds, preprocessing, source commit, and checkpoint rule. The Project Lead must explicitly authorize the test stage.
+After validation aggregation, write a freeze record naming the headline 100%-data strategy, augmentation policy, LR, epochs, seeds, preprocessing, source commit, and checkpoint rule. The Project Lead must explicitly freeze the test stage.
 
 The gated test stage evaluates only the frozen headline condition for seeds 42, 123, and 2026, using each seed's validation-selected checkpoint. It reports mean and sample standard deviation and sets `test_evaluated: true`. No model, LR, epoch, augmentation, seed, or checkpoint decision may change after test results are observed, and the test stage is not rerun to improve results.
 
@@ -92,8 +92,8 @@ Work through these stages in order. Do not skip ahead after seeing a promising r
 5. Aggregate three-seed means and sample standard deviations.
 6. Select the best 100%-data strategy by mean validation macro-F1.
 7. Run and select the augmented LR, then complete the three-seed augmentation comparison.
-8. Freeze the headline condition in a test-authorization record.
-9. Only after Project Lead authorization, run the single three-seed final test stage.
+8. Freeze the headline condition in a test-final-test plan.
+9. After freezing the final configuration, run the single three-seed final test stage.
 10. Do not change settings or rerun the test stage after seeing test results.
 
 ## Planned run count
@@ -104,6 +104,6 @@ Before reuse, the validation plan contains:
 - 18 main confirmation results: 3 strategies × 2 scales × 3 seeds, with up to 6 selected seed-2026 runs reused;
 - 5 additional augmentation runs when the unaugmented arm is reused: 3 augmented LR candidates plus seeds 42 and 123 at the selected LR;
 - 2 deterministic majority runs;
-- 3 final test evaluations after freeze and authorization.
+- 3 final test evaluations after the configuration freeze.
 
 Thus the expected controlled validation workload is 35 neural executions plus 2 majority executions when all eligible seed-2026 runs are reused. The final gated test stage adds 3 evaluations, not training runs.

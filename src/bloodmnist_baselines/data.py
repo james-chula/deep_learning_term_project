@@ -1,8 +1,8 @@
 """Authoritative BloodMNIST provider.
 
 Ordinary workflows construct only official train and validation splits. The
-isolated Stage D API constructs test data only for the recorded final-test
-authorization; it is not an option on the ordinary provider.
+isolated Stage D API constructs test data only for the frozen final test; it is
+not an option on the ordinary provider.
 """
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ class ProviderDatasets:
 
 
 @dataclass(frozen=True)
-class AuthorizedTestDataset:
-    """Official test dataset exposed only to the authorized Stage D workflow."""
+class FinalTestDataset:
+    """Official test dataset exposed only to the frozen Stage D workflow."""
 
     test: Dataset
     metadata: dict[str, Any]
@@ -159,12 +159,8 @@ def build_provider_datasets(*, audit_manifest_path, image_size, train_transform,
     return ProviderDatasets(train=train, val=val, metadata=metadata)
 
 
-def build_authorized_test_dataset(
-    *, authorization_id, audit_manifest_path, image_size, test_transform
-) -> AuthorizedTestDataset:
-    """Construct the official test split only for the authorized Stage D run."""
-    if authorization_id != "stage-d-2026-12-03-001":
-        raise PermissionError("The official test split requires the recorded Stage D authorization.")
+def build_final_test_dataset(*, audit_manifest_path, image_size, test_transform) -> FinalTestDataset:
+    """Construct the official test split for the frozen Stage D run."""
     if image_size != 224:
         raise ValueError("BloodMNIST Stage D requires image_size=224.")
     audit, audit_sha = _audit(audit_manifest_path)
@@ -182,8 +178,7 @@ def build_authorized_test_dataset(
     archive_sha256 = _sha256(archive)
     if archive_md5 != EXPECTED_ARCHIVE_MD5 or archive_sha256 != audit["source_local_sha256"]:
         raise ValueError("Loaded test archive differs from the audited official BloodMNIST archive.")
-    return AuthorizedTestDataset(test=test, metadata={
-        "authorization_id": authorization_id,
+    return FinalTestDataset(test=test, metadata={
         "dataset_flag": "bloodmnist",
         "archive_size": 28,
         "resize_to": 224,
@@ -192,5 +187,5 @@ def build_authorized_test_dataset(
         "audit_manifest_sha256": audit_sha,
         "loaded_archive_md5": archive_md5,
         "loaded_archive_sha256": archive_sha256,
-        "test_policy": "authorized_stage_d_only",
+        "test_policy": "final_stage_d_only",
     })

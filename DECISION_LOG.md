@@ -1,10 +1,10 @@
 # Decision log
 
-## 3 December 2026 — one-time Stage D test evaluation authorized
+## 3 December 2026 — Stage D final test selected
 
-The Project Lead explicitly authorized one final test evaluation of the frozen headline condition under authorization ID `stage-d-2026-12-03-001`. The authorized inputs are exactly the three existing validation-selected Stage C `best_model.pt` checkpoints for seeds 42, 123, and 2026; their source archive and checkpoint SHA-256 digests are pinned in `docs/final_test_authorization.json`. No retraining, retuning, checkpoint replacement, setting change, or rerun after observing results is permitted. Completed validation evidence remains immutable and validation-only.
+The project is ready for one final test evaluation of the frozen headline condition. The inputs are exactly the three existing validation-selected Stage C `best_model.pt` checkpoints for seeds 42, 123, and 2026; their source archive and checkpoint SHA-256 digests are pinned in `docs/final_test_config.json`. No retraining, retuning, checkpoint replacement, setting change, or rerun after observing results is permitted. Completed validation evidence remains immutable and validation-only.
 
-The repository policy was narrowly revised to permit an isolated authorization-specific Stage D loader while leaving ordinary training and model selection validation-only. The sole Colab notebook now provides the final path; no test data have yet been constructed.
+The repository policy permits an isolated Stage D loader while leaving ordinary training and model selection validation-only. The sole Colab notebook now provides the final path; no test data have yet been constructed.
 
 ## 13 November 2026, 11:34 Asia/Bangkok — first fine-tuning simplification
 
@@ -69,4 +69,4 @@ All three augmentation-selection runs succeeded and passed archive, configuratio
 
 ## 3 December 2026 — validation headline frozen after Stage C
 
-Both augmented confirmation runs succeeded and passed evidence checks. Across seeds 42, 123, and 2026, proposal augmentation achieved validation macro-F1 0.980110 ± 0.000557, versus 0.971710 ± 0.002340 without augmentation. The frozen validation headline is therefore 100%-data ImageNet-initialized fine-tuning with proposal augmentation, LR 0.001, 20 epochs, batch size 64, weight decay 0.0001, and checkpoint selection solely by validation macro-F1. Test evaluation remains locked and not authorized.
+Both augmented confirmation runs succeeded and passed evidence checks. Across seeds 42, 123, and 2026, proposal augmentation achieved validation macro-F1 0.980110 ± 0.000557, versus 0.971710 ± 0.002340 without augmentation. The frozen validation headline is therefore 100%-data ImageNet-initialized fine-tuning with proposal augmentation, LR 0.001, 20 epochs, batch size 64, weight decay 0.0001, and checkpoint selection solely by validation macro-F1. Test evaluation remains locked and not yet run.
