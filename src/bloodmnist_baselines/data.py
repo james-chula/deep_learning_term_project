@@ -1,8 +1,8 @@
-"""Authoritative BloodMNIST train/validation provider.
+"""Authoritative BloodMNIST provider.
 
-This module deliberately constructs only the official train and validation
-splits. There is no test-loading argument: validation workflows cannot request
-or receive the locked test dataset through this public interface.
+Ordinary workflows construct only official train and validation splits. The
+isolated Stage D API constructs test data only for the recorded final-test
+authorization; it is not an option on the ordinary provider.
 """
 from __future__ import annotations
 
@@ -29,6 +29,14 @@ class ProviderDatasets:
 
     train: Dataset
     val: Dataset
+    metadata: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class AuthorizedTestDataset:
+    """Official test dataset exposed only to the authorized Stage D workflow."""
+
+    test: Dataset
     metadata: dict[str, Any]
 
 
@@ -149,3 +157,40 @@ def build_provider_datasets(*, audit_manifest_path, image_size, train_transform,
     metadata["train_examples"] = len(train)
     metadata["validation_examples"] = len(val)
     return ProviderDatasets(train=train, val=val, metadata=metadata)
+
+
+def build_authorized_test_dataset(
+    *, authorization_id, audit_manifest_path, image_size, test_transform
+) -> AuthorizedTestDataset:
+    """Construct the official test split only for the authorized Stage D run."""
+    if authorization_id != "stage-d-2026-12-03-001":
+        raise PermissionError("The official test split requires the recorded Stage D authorization.")
+    if image_size != 224:
+        raise ValueError("BloodMNIST Stage D requires image_size=224.")
+    audit, audit_sha = _audit(audit_manifest_path)
+    root = Path(os.environ.get("MEDMNIST_DATA_ROOT", ".data/medmnist"))
+    root.mkdir(parents=True, exist_ok=True)
+    archive = root / "bloodmnist.npz"
+    test: Dataset = BloodMNIST(
+        split="test", root=str(root), size=28, download=True, transform=test_transform
+    )
+    if len(test) != EXPECTED_SPLIT_COUNTS["test"]:
+        raise ValueError("Provider returned an unexpected official test count.")
+    if not archive.is_file():
+        raise FileNotFoundError("Downloaded BloodMNIST archive was not found for identity validation.")
+    archive_md5 = _md5(archive)
+    archive_sha256 = _sha256(archive)
+    if archive_md5 != EXPECTED_ARCHIVE_MD5 or archive_sha256 != audit["source_local_sha256"]:
+        raise ValueError("Loaded test archive differs from the audited official BloodMNIST archive.")
+    return AuthorizedTestDataset(test=test, metadata={
+        "authorization_id": authorization_id,
+        "dataset_flag": "bloodmnist",
+        "archive_size": 28,
+        "resize_to": 224,
+        "test_examples": len(test),
+        "audit_manifest_path": str(audit_manifest_path),
+        "audit_manifest_sha256": audit_sha,
+        "loaded_archive_md5": archive_md5,
+        "loaded_archive_sha256": archive_sha256,
+        "test_policy": "authorized_stage_d_only",
+    })

@@ -21,8 +21,8 @@ import torch
 from sklearn.metrics import classification_report, confusion_matrix, f1_score, roc_auc_score
 
 from config import CONFIG
-from model import create_model
-from train import train_one_epoch, validate
+from model import create_checkpoint_model, create_model
+from train import evaluate_models_once, train_one_epoch, validate
 
 
 def set_seed(seed):
@@ -465,6 +465,108 @@ def sha256_file(path):
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def load_authorized_stage_d_models(authorization_path, archive_paths, device):
+    """Load exactly the three authorized validation-selected checkpoints."""
+    authorization = json.loads(Path(authorization_path).read_text(encoding="utf-8"))
+    if authorization.get("authorization_status") != "authorized":
+        raise PermissionError("Stage D is not authorized.")
+    authorization_id = authorization.get("authorization_id")
+    if authorization_id != "stage-d-2026-12-03-001":
+        raise PermissionError("Unexpected Stage D authorization ID.")
+    frozen = authorization.get("frozen_condition", {})
+    if frozen.get("seeds") != [42, 123, 2026] or frozen.get("mode") != "finetune":
+        raise ValueError("Authorized Stage D condition differs from the frozen headline.")
+    entries = authorization.get("checkpoints", [])
+    supplied = {Path(path).name: Path(path) for path in archive_paths}
+    if len(entries) != 3 or set(supplied) != {entry["source_archive_name"] for entry in entries}:
+        raise ValueError("Stage D requires exactly the three authorized source archives.")
+    models = {}
+    provenance = []
+    for entry in sorted(entries, key=lambda item: item["seed"]):
+        archive_path = supplied[entry["source_archive_name"]]
+        archive_sha = sha256_file(archive_path)
+        if archive_sha != entry["source_archive_sha256"]:
+            raise ValueError(f"Source archive hash mismatch for seed {entry['seed']}.")
+        with zipfile.ZipFile(archive_path) as archive:
+            _safe_zip_members(archive)
+            members = [name for name in archive.namelist() if Path(name).name == "best_model.pt"]
+            if len(members) != 1:
+                raise ValueError(f"Expected one best_model.pt for seed {entry['seed']}.")
+            checkpoint_bytes = archive.read(members[0])
+        checkpoint_sha = hashlib.sha256(checkpoint_bytes).hexdigest()
+        if checkpoint_sha != entry["checkpoint_sha256"]:
+            raise ValueError(f"Checkpoint hash mismatch for seed {entry['seed']}.")
+        checkpoint = torch.load(io.BytesIO(checkpoint_bytes), map_location=device, weights_only=True)
+        if checkpoint.get("epoch") != entry["best_epoch"]:
+            raise ValueError(f"Checkpoint epoch mismatch for seed {entry['seed']}.")
+        model = create_checkpoint_model(frozen["num_classes"]).to(device)
+        model.load_state_dict(checkpoint["model_state_dict"], strict=True)
+        models[int(entry["seed"])] = model
+        provenance.append({
+            "seed": entry["seed"],
+            "source_archive_name": entry["source_archive_name"],
+            "source_archive_sha256": archive_sha,
+            "checkpoint_sha256": checkpoint_sha,
+            "best_epoch": entry["best_epoch"],
+            "validation_macro_f1": entry["validation_macro_f1"],
+            "source_commit": entry["source_commit"],
+        })
+    return authorization, models, provenance
+
+
+def run_authorized_stage_d(
+    authorization, models, provenance, test_loader, test_metadata, device, output_folder
+):
+    """Evaluate all authorized models once and save separate Stage D evidence."""
+    if authorization.get("authorization_id") != test_metadata.get("authorization_id"):
+        raise PermissionError("Test dataset authorization does not match checkpoint authorization.")
+    output_folder = Path(output_folder)
+    output_folder.mkdir(parents=True, exist_ok=False)
+    results = evaluate_models_once(
+        models, test_loader, device, num_classes=authorization["frozen_condition"]["num_classes"]
+    )
+    metric_names = ["accuracy", "macro_f1", "macro_ovr_roc_auc"]
+    seed_rows = []
+    arrays = {}
+    shared_labels = None
+    for seed in sorted(results):
+        result = results[seed]
+        labels = np.asarray(result["labels"], dtype=np.int64)
+        if shared_labels is None:
+            shared_labels = labels
+        elif not np.array_equal(shared_labels, labels):
+            raise ValueError("Stage D models were not evaluated against identical test ordering.")
+        seed_rows.append({"seed": seed, **{name: result[name] for name in metric_names}})
+        arrays[f"predictions_seed{seed}"] = np.asarray(result["predictions"], dtype=np.int64)
+        arrays[f"probabilities_seed{seed}"] = np.asarray(result["probabilities"], dtype=np.float32)
+    arrays["labels"] = shared_labels
+    np.savez_compressed(output_folder / "test_outputs.npz", **arrays)
+    aggregate = {}
+    for metric in metric_names:
+        values = np.asarray([row[metric] for row in seed_rows], dtype=float)
+        aggregate[f"{metric}_mean"] = float(values.mean())
+        aggregate[f"{metric}_sample_sd"] = float(values.std(ddof=1))
+    evidence = {
+        "schema_version": 1,
+        "scope": "authorized_final_test_stage_d",
+        "authorization_id": authorization["authorization_id"],
+        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "evaluation_source_commit": current_commit(),
+        "frozen_condition": authorization["frozen_condition"],
+        "test_dataset": test_metadata,
+        "checkpoint_provenance": provenance,
+        "seed_metrics": seed_rows,
+        "aggregate_metrics": aggregate,
+        "test_evaluated": True,
+        "test_policy": "authorized_single_final_reading",
+        "training_performed": False,
+        "checkpoint_selection_performed": False,
+    }
+    save_json(output_folder / "stage_d_results.json", evidence)
+    archive_path = shutil.make_archive(str(output_folder), "zip", root_dir=output_folder)
+    return evidence, Path(archive_path)
 
 
 def discover_run_archives(batch_sources):

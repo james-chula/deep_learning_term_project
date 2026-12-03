@@ -27,8 +27,11 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn("scratch", config)
         self.assertIn('\\"test_evaluated\\": False', notebook)
         self.assertIn('"test_policy": "locked_not_loaded"', provider)
-        self.assertNotIn('split="test"', provider)
+        self.assertIn('split="test"', provider)
+        self.assertIn("def build_authorized_test_dataset", provider)
         self.assertNotIn("include_test", provider)
+        ordinary_provider = provider.split("def build_authorized_test_dataset", 1)[0]
+        self.assertNotIn('split="test"', ordinary_provider)
 
     def test_scratch_and_augmentation_controls_are_explicit(self):
         config = self.read("config.py")
@@ -196,6 +199,29 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn("validation-analysis-evidence.zip", notebook)
         self.assertIn("Validation analysis and report figures", notebook)
         self.assertIn("ACTIVE_RUN_CONFIGS = []", notebook)
+
+    def test_authorized_stage_d_is_isolated_and_not_training(self):
+        provider = self.read("src/bloodmnist_baselines/data.py")
+        data = self.read("data.py")
+        model = self.read("model.py")
+        training = self.read("train.py")
+        runner = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
+        self.assertIn('authorization_id != "stage-d-2026-12-03-001"', provider)
+        self.assertIn("def get_authorized_test_loader", data)
+        self.assertIn("shuffle=False", data)
+        self.assertIn("def create_checkpoint_model", model)
+        self.assertIn("resnet18(weights=None)", model)
+        self.assertIn("def evaluate_models_once", training)
+        self.assertIn("def load_authorized_stage_d_models", runner)
+        self.assertIn("def run_authorized_stage_d", runner)
+        self.assertIn('"test_evaluated": True', runner)
+        self.assertIn('"training_performed": False', runner)
+        self.assertIn("Authorized Stage D final test run", notebook)
+        self.assertIn("STAGE_D_FINAL_TEST_CLAIMED", notebook)
+        self.assertIn("Do not rerun after results are observed", notebook)
+        self.assertIn("set(uploaded) == expected_archives", notebook)
+        self.assertIn("evaluate_models_once", training)
 
     def test_diagnostic_plots_use_display_class_names(self):
         source = self.read("run_experiment.py")

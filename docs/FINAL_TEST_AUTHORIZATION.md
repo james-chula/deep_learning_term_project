@@ -1,8 +1,13 @@
 # Final test authorization
 
 **Recorded:** 3 December 2026  
-**Authorization status:** `not_authorized`  
-**Test policy:** `locked_not_loaded`
+**Authorization status:** `authorized`
+
+**Authorization ID:** `stage-d-2026-12-03-001`
+
+**Implementation status:** `authorized_stage_d_available_in_notebook`
+
+**Validation evidence policy:** `locked_not_loaded`
 
 ## Validation freeze record
 
@@ -31,6 +36,10 @@ The Stage C selection seed-2026 run was produced at commit `84f33202d63e480c4782
 
 ## Authorization gate
 
-No final test evaluation is authorized by this record. The current provider and workflow must continue to expose only the official `train` and `val` splits. Do not add or use a test-loading path while the status above is `not_authorized`.
+The Project Lead explicitly authorized the one-time Stage D evaluation under authorization ID `stage-d-2026-12-03-001`. The machine-readable allowlist is `docs/final_test_authorization.json`. It pins the frozen condition, official dataset identity, three original Stage C archive SHA-256 digests, three `best_model.pt` SHA-256 digests, selected epochs, validation macro-F1 values, and source commits.
 
-Before Stage D can begin, the Project Lead must explicitly authorize the final test stage and that authorization must be recorded here. Once authorized, Stage D may evaluate only the frozen condition above for seeds 42, 123, and 2026, using each seed's validation-selected checkpoint. It must report mean and sample standard deviation and must not change settings or rerun the test stage after observing results.
+Authorization does not alter or invalidate any completed validation evidence. Existing validation artifacts must continue to record `test_evaluated: false` and `test_policy: locked_not_loaded`. Stage D evidence must be separate and must trace each original archive and checkpoint.
+
+The repository policy now permits one isolated Stage D loader under this authorization ID. The ordinary provider remains train/validation-only; the Stage D path is available only in `notebooks/colab_run.ipynb`, requires the exact three authorized source archives, and produces separate test evidence.
+
+Once the narrow provider exception is approved and implemented, Stage D may evaluate only the frozen condition above for seeds 42, 123, and 2026, using each seed's existing validation-selected `best_model.pt`. All three checkpoints should be validated before test construction and evaluated in one deterministic test-loader traversal where feasible. Report per-seed metrics plus mean and sample standard deviation. Do not retrain, retune, replace checkpoints, change settings, or rerun after observing results.

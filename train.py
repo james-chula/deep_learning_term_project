@@ -1,7 +1,7 @@
 """Direct train and validation loops. Validation never updates model weights."""
 
 import torch
-from sklearn.metrics import f1_score
+from sklearn.metrics import f1_score, roc_auc_score
 
 
 def train_one_epoch(model, loader, optimizer, loss_function, device, freeze_backbone=False):
@@ -58,6 +58,43 @@ def validate(model, loader, loss_function, device):
         "predictions": predicted_labels,
         "probabilities": probabilities,
     }
+
+
+@torch.no_grad()
+def evaluate_models_once(models, loader, device, num_classes=8):
+    """Evaluate frozen models together in one deterministic loader traversal."""
+    if not models:
+        raise ValueError("Stage D requires at least one frozen model.")
+    for model in models.values():
+        model.eval()
+    labels = []
+    predictions = {seed: [] for seed in models}
+    probabilities = {seed: [] for seed in models}
+    for images, batch_labels in loader:
+        images = images.to(device, non_blocking=True)
+        batch_labels = batch_labels.view(-1).long()
+        labels.extend(batch_labels.tolist())
+        for seed, model in models.items():
+            scores = model(images)
+            batch_probabilities = torch.softmax(scores, dim=1).cpu()
+            probabilities[seed].extend(batch_probabilities.tolist())
+            predictions[seed].extend(batch_probabilities.argmax(dim=1).tolist())
+    results = {}
+    one_hot = torch.nn.functional.one_hot(torch.tensor(labels), num_classes=num_classes).numpy()
+    for seed in models:
+        seed_probabilities = torch.tensor(probabilities[seed]).numpy()
+        seed_predictions = predictions[seed]
+        results[seed] = {
+            "accuracy": float(sum(a == b for a, b in zip(labels, seed_predictions)) / len(labels)),
+            "macro_f1": float(f1_score(labels, seed_predictions, average="macro", zero_division=0)),
+            "macro_ovr_roc_auc": float(roc_auc_score(
+                one_hot, seed_probabilities, average="macro", multi_class="ovr"
+            )),
+            "labels": labels,
+            "predictions": seed_predictions,
+            "probabilities": probabilities[seed],
+        }
+    return results
 
 
 def validate_majority(probabilities, validation_loader):

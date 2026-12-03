@@ -1,0 +1,330 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,top=16mm,bottom=17mm,left=17mm,right=17mm,includefoot]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx,booktabs,tabularx,array,microtype,xcolor,enumitem,hyperref,caption,subcaption,float}
+\hypersetup{colorlinks=true,urlcolor=blue!55!black,linkcolor=black,citecolor=blue!45!black}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.12}
+\setlist{nosep,leftmargin=5mm}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\emergencystretch=2em
+\raggedbottom
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\pending}[1]{\textcolor{red!70!black}{\textbf{[PENDING: #1]}}}
+\newcommand{\valonly}{\textbf{validation-only}}
+\title{\vspace{-10mm}\textbf{Blood Cell Classification with ResNet-18}\\[2mm]
+\large Final Report Draft --- Validation Study Complete}
+\author{Kaung Min Khant (6872011721) \and Padamyar Khin (6872054721)}
+\date{Course 2102666: Fundamentals of Deep Learning and Applications\\
+Route A --- Track 1 (Transfer Learning)\\3 December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-6mm}
+
+\begin{abstract}
+This study evaluates transfer learning for eight-class blood-cell image classification using BloodMNIST and ResNet-18. We compare a majority baseline, an ImageNet frozen linear probe, ImageNet full fine-tuning, and random-initialized training at fixed 1\% and 100\% training-data scales. Each selected neural condition uses three prespecified seeds, independently selected learning rates, and validation macro-F1 for checkpoint selection. Full-data fine-tuning produced the strongest unaugmented validation macro-F1, $0.971710 \pm 0.002340$. The selected training-only flip-and-rotation configuration reached $0.980110 \pm 0.000557$. Per-class analysis identified immature granulocytes as the weakest class, with F1 $0.9535 \pm 0.0012$; most pooled errors involved this class, and some mistakes remained highly confident across seeds. These findings are restricted to the official validation split because the test split remained locked and was not evaluated. Results therefore support controlled model selection and error analysis, not an unbiased test estimate or clinical use. The workflow preserves reproducible configurations, checkpoint provenance, and validation evidence for review and reuse.
+\end{abstract}
+
+\begin{center}
+\fcolorbox{red!60!black}{red!4}{\parbox{0.94\linewidth}{\textbf{Draft status.} All reported performance is from the official validation split. The official test split has not been loaded or evaluated (\texttt{test\_evaluated: false}; \texttt{test\_policy: locked\_not\_loaded}). The required one-time test reading remains pending explicit Project Lead authorization.}}
+\end{center}
+
+\section{Problem}
+We classify a color microscope image of one isolated blood cell into one of eight BloodMNIST categories: basophil, eosinophil, erythroblast, immature granulocytes, lymphocyte, monocyte, neutrophil, or platelet. The study asks whether ImageNet features transfer to this domain, how transfer compares with random initialization, and how those relationships change when labelled training data are severely limited. The intended audience is researchers and students studying transfer learning, not clinicians making patient-care decisions. A wrong prediction can hide a class-specific weakness behind high aggregate accuracy; in a clinical setting, confusion among morphologically related cells could mislead interpretation. We therefore make macro-F1 the primary metric and inspect per-class precision, recall, F1, confusion, and confidence.
+
+Transfer learning is a natural approach when labels are scarce: a pretrained convolutional backbone may provide reusable visual features, while full fine-tuning can adapt those features to the target domain. A frozen linear probe tests whether fixed ImageNet representations are already useful; fine-tuning tests the value of task-specific adaptation; and random initialization tests whether pretraining is necessary under the same architecture and budget. The comparison is deliberately bounded to ResNet-18 and BloodMNIST rather than claiming that one strategy is universally best.
+
+\section{Data}
+BloodMNIST is part of MedMNIST v2 and is derived from the microscopic peripheral blood-cell collection of Acevedo et al.~\cite{yang2023medmnist,acevedo2020dataset}. It contains 17,092 RGB images and is distributed under CC BY 4.0, permitting reuse with attribution~\cite{medmnistlicense}. The source collection represents a particular population and laboratory setting; transfer to other populations, microscopes, staining procedures, or image-quality conditions is unknown. Patient identifiers are unavailable, so we cannot independently verify subject overlap across the official splits.
+
+We preserve the official split and load only training and validation data. The official test total is recorded for provenance but remains locked. A versioned, class-stratified 1\% training membership contains 120 images selected with seed 2026. It never falls back to the full training split if missing or inconsistent. Table~\ref{tab:counts} reports counts and prevalence, including the instructor-requested fixed 1\% comparison.
+
+\begin{table}[H]
+\centering
+\caption{BloodMNIST split counts and class prevalence. The official test split contains 3,421 images in total and was not loaded; class-level test counts are intentionally omitted.}
+\label{tab:counts}
+\small
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+\textbf{Class} & \textbf{Train n (\%)} & \textbf{Fixed 1\% n (\%)} & \textbf{Validation n (\%)}\\ \midrule
+Basophil & 852 (7.12) & 9 (7.50) & 122 (7.13)\\
+Eosinophil & 2,181 (18.24) & 22 (18.33) & 312 (18.22)\\
+Erythroblast & 1,085 (9.07) & 11 (9.17) & 155 (9.05)\\
+Immature granulocytes & 2,026 (16.94) & 20 (16.67) & 290 (16.94)\\
+Lymphocyte & 849 (7.10) & 9 (7.50) & 122 (7.13)\\
+Monocyte & 993 (8.30) & 10 (8.33) & 143 (8.35)\\
+Neutrophil & 2,330 (19.48) & 23 (19.17) & 333 (19.45)\\
+Platelet & 1,643 (13.74) & 16 (13.33) & 235 (13.73)\\ \midrule
+\textbf{Total} & \textbf{11,959} & \textbf{120} & \textbf{1,712}\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+The official archive stores $28\times28$ images. Active transforms resize once to $224\times224$, convert to tensors, and apply ImageNet normalization. Enlargement makes the input compatible with the pretrained network but cannot recreate microscopic detail absent from the source image. Validation receives no random augmentation.
+
+\section{Method}
+\subsection{Models and baselines}
+The trivial baseline always predicts neutrophil, the most frequent training class. The simple baseline is an ImageNet-pretrained ResNet-18 whose convolutional backbone is frozen; only a new eight-output linear classifier is trained. The main transfer model starts from the same ImageNet weights but updates all parameters. The scratch model uses the same ResNet-18 architecture with random weights and updates all parameters. Holding the architecture fixed isolates the training-strategy comparison more cleanly than comparing unrelated networks.
+
+Each image has one mutually exclusive label, so all neural models minimize cross-entropy. We use AdamW to combine adaptive updates with decoupled weight decay, cosine decay to reduce the learning rate smoothly over the fixed training horizon, and weight decay $10^{-4}$ as regularization. The common budget is 20 epochs with batch size 64. The change from the proposed batch size of 32 was made before the controlled final runs to fit the practical Colab workflow and is applied to every neural arm.
+
+\subsection{Selection and evaluation}
+Validation macro-F1 is the primary selection metric because it weights all eight classes equally. We additionally report accuracy, macro one-vs-rest ROC-AUC from class probabilities, and per-class precision, recall, and F1 with support and prevalence. For each strategy and data scale, seed 2026 selects a learning rate from a prespecified three-value grid. The selected setting is then evaluated with seeds 42, 123, and 2026; we report the arithmetic mean and sample standard deviation, never the best seed. Neural metrics and saved predictions come from reloading \texttt{best\_model.pt}, selected solely by validation macro-F1. The final epoch checkpoint is retained separately and does not determine reported results.
+
+The validation study comprises 18 LR-selection runs, 12 additional seed-confirmation runs, five augmentation runs with eligible reuse, and two deterministic majority runs: 35 neural executions and two baseline executions in total. All reviewed neural evidence was produced on an NVIDIA Tesla T4. Every run records configuration, source commit, data identity, compute device, selected epoch, and locked-test status. Appendix~\ref{app:configs} gives the complete grids and selected configurations.
+
+\section{Experiments}
+\subsection{Setup and baselines}
+The controlled comparison crosses three neural strategies with two training-data scales. The majority baseline gives accuracy 0.194509, macro-F1 0.040709, and macro OvR ROC-AUC 0.500000 at both scales (Table~\ref{tab:main}). It is deterministic and therefore does not receive meaningless seed repetition. All neural conditions greatly exceed this baseline. The frozen probe provides the required simple transfer baseline and tests whether task-specific backbone adaptation is necessary.
+
+\subsection{Main strategy and data-scale comparison}
+Table~\ref{tab:main} contains every selected neural condition with three-seed mean and sample SD. Fine-tuning has the highest mean validation macro-F1 at both scales. At 1\% data it exceeds scratch by 0.102162 and the frozen probe by 0.143623. Scratch is also seed-sensitive in this low-data condition, with macro-F1 SD 0.087389. At 100\% data, unaugmented fine-tuning exceeds scratch by 0.005084 and the probe by 0.114966. The fine-tuning--scratch gap is modest and should not be overstated; selection follows the prespecified highest-mean rule.
+
+Moving from 1\% to 100\% increases mean macro-F1 by 0.227673 for the probe, 0.199015 for fine-tuning, and 0.296094 for scratch (Table~\ref{tab:scale}). The full-data conditions also have lower seed spread. These results answer the limited-data question within the fixed subsets used here; they are not a universal learning-curve estimate.
+
+\begin{table}[H]
+\centering
+\caption{Validation results for the majority baseline and selected neural conditions. Neural entries are mean $\pm$ sample SD across seeds 42, 123, and 2026. Every model evaluates the same 1,712 validation images.}
+\label{tab:main}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}L{.11\linewidth}Yrrrr@{}}
+\toprule
+\textbf{Data} & \textbf{Strategy} & \textbf{LR} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Macro OvR AUC}\\ \midrule
+1\% & Majority & --- & 0.194509 & 0.040709 & 0.500000\\
+1\% & Linear probe & 0.01 & $0.676791\pm0.020671$ & $0.629072\pm0.025480$ & $0.927379\pm0.002847$\\
+1\% & Fine-tuning & 0.001 & $\mathbf{0.808411\pm0.020742}$ & $\mathbf{0.772695\pm0.022539}$ & $\mathbf{0.964513\pm0.004083}$\\
+1\% & Scratch & 0.001 & $0.730530\pm0.080502$ & $0.670532\pm0.087389$ & $0.949850\pm0.011691$\\ \midrule
+100\% & Majority & --- & 0.194509 & 0.040709 & 0.500000\\
+100\% & Linear probe & 0.01 & $0.872664\pm0.001545$ & $0.856744\pm0.001036$ & $0.985647\pm0.000075$\\
+100\% & Fine-tuning & 0.0001 & $\mathbf{0.972352\pm0.002051}$ & $\mathbf{0.971710\pm0.002340}$ & $\mathbf{0.998989\pm0.000217}$\\
+100\% & Scratch & 0.0001 & $0.968069\pm0.003217$ & $0.966626\pm0.004522$ & $0.998407\pm0.000248$\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Change in three-seed mean validation macro-F1 from the fixed 1\% condition to the 100\% condition.}
+\label{tab:scale}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Strategy} & \textbf{1\% mean} & \textbf{100\% mean} & \textbf{Absolute change}\\ \midrule
+Linear probe & 0.629072 & 0.856744 & +0.227673\\
+Fine-tuning & 0.772695 & 0.971710 & +0.199015\\
+Scratch & 0.670532 & 0.966626 & +0.296094\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.88\linewidth]{assets/selected_conditions_macro_f1.png}
+\caption{Validation macro-F1 mean $\pm$ sample SD for the seven selected conditions across seeds 42, 123, and 2026. The 1\% condition uses a fixed 120-image training membership; every condition evaluates the same 1,712 official validation examples.}
+\label{fig:conditions}
+\end{figure}
+
+\subsection{Augmentation comparison and main validation result}
+Fine-tuning was selected for the augmentation study using the highest full-data mean validation macro-F1. The proposal policy adds training-only random horizontal flip, vertical flip, and rotation up to $\pm15^\circ$. Each arm receives an independent LR selection, as specified before the runs. The selected proposal configuration reaches macro-F1 $0.980110\pm0.000557$, compared with $0.971710\pm0.002340$ without augmentation, an absolute difference of 0.008400 (Table~\ref{tab:aug}). The difference is positive for each seed, but this is not a pure same-LR estimate: the selected LRs are 0.001 and 0.0001. We therefore conclude only that the selected proposal-policy configuration is stronger under this validation protocol.
+
+\begin{table}[H]
+\centering
+\caption{Full-data fine-tuning augmentation comparison on validation. Values are mean $\pm$ sample SD across seeds 42, 123, and 2026.}
+\label{tab:aug}
+\small
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+\textbf{Training augmentation} & \textbf{Selected LR} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Macro OvR AUC}\\ \midrule
+None & 0.0001 & $0.972352\pm0.002051$ & $0.971710\pm0.002340$ & $0.998989\pm0.000217$\\
+Proposal policy & 0.001 & $\mathbf{0.981503\pm0.000674}$ & $\mathbf{0.980110\pm0.000557}$ & $\mathbf{0.999440\pm0.000124}$\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Per-class and error analysis}
+Table~\ref{tab:class} reports the frozen headline configuration's class metrics with support and prevalence. Platelet and eosinophil have the highest mean F1. Immature granulocytes have the lowest mean precision, recall, and F1. This weakness is not explained by prevalence alone: the class represents 16.94\% of validation, close to the larger classes. The saved outputs do not establish whether morphology, label ambiguity, shared model bias, or another factor causes the difference.
+
+\begin{table}[H]
+\centering
+\caption{Headline per-class validation metrics. Values are mean $\pm$ sample SD across seeds; support and prevalence are fixed because all seeds evaluate the same split.}
+\label{tab:class}
+\scriptsize
+\begin{tabularx}{\linewidth}{@{}Yrrlll@{}}
+\toprule
+\textbf{Class} & \textbf{Support} & \textbf{Prev.} & \textbf{Precision} & \textbf{Recall} & \textbf{F1}\\ \midrule
+Basophil & 122 & 7.13\% & $0.9649\pm0.0090$ & $0.9727\pm0.0047$ & $0.9687\pm0.0021$\\
+Eosinophil & 312 & 18.22\% & $1.0000\pm0.0000$ & $0.9979\pm0.0019$ & $0.9989\pm0.0009$\\
+Erythroblast & 155 & 9.05\% & $0.9936\pm0.0064$ & $0.9892\pm0.0074$ & $0.9914\pm0.0019$\\
+Immature granulocytes & 290 & 16.94\% & $0.9648\pm0.0057$ & $0.9425\pm0.0072$ & $\mathbf{0.9535\pm0.0012}$\\
+Lymphocyte & 122 & 7.13\% & $0.9755\pm0.0079$ & $0.9781\pm0.0095$ & $0.9768\pm0.0063$\\
+Monocyte & 143 & 8.35\% & $0.9591\pm0.0169$ & $0.9767\pm0.0107$ & $0.9677\pm0.0070$\\
+Neutrophil & 333 & 19.45\% & $0.9792\pm0.0050$ & $0.9900\pm0.0017$ & $0.9846\pm0.0022$\\
+Platelet & 235 & 13.73\% & $0.9986\pm0.0024$ & $1.0000\pm0.0000$ & $\mathbf{0.9993\pm0.0012}$\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{assets/headline_confusion_normalized.png}
+\caption{Row-normalized confusion matrix.}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{.49\linewidth}
+\centering
+\includegraphics[width=\linewidth]{assets/headline_per_class_metrics.png}
+\caption{Per-class mean $\pm$ sample SD.}
+\end{subfigure}
+\caption{Headline validation diagnostics pooled or aggregated across three seeds. Pooled confusion counts are three evaluations of the same 1,712 examples, not 5,136 independent samples.}
+\label{fig:class}
+\end{figure}
+
+Across three headline evaluations, 95 error records correspond to only 49 unique validation positions (Table~\ref{tab:errors}). Immature granulocytes are the truth or prediction in 80 records. The largest unordered pair is immature granulocytes--neutrophil, followed by immature granulocytes--monocyte. More than half of the unique erroneous positions fail in at least two seeds, and all 18 positions missed by every seed receive the same incorrect label in all three runs. This persistence motivates qualitative review but does not prove incorrect annotations.
+
+\begin{table}[H]
+\centering
+\caption{Headline validation error summary. Seed-pooled records reuse the same validation examples.}
+\label{tab:errors}
+\small
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+\textbf{Quantity} & \textbf{Count} & \textbf{Share}\\ \midrule
+All error records & 95 & 100.0\%\\
+Unique erroneous positions & 49 & ---\\
+Positions erroneous in all three seeds & 18 & 36.7\% of unique positions\\
+Positions erroneous in at least two seeds & 28 & 57.1\% of unique positions\\
+Records involving immature granulocytes & 80 & 84.2\% of records\\
+Immature granulocytes $\leftrightarrow$ neutrophil & 26 & 27.4\% of records\\
+Immature granulocytes $\leftrightarrow$ monocyte & 23 & 24.2\% of records\\
+Immature granulocytes $\leftrightarrow$ basophil & 14 & 14.7\% of records\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+Confidence separates the groups imperfectly. Correct prediction records have mean confidence 0.9884, whereas incorrect records have mean 0.8166. Nevertheless, 38/95 errors have confidence at least 0.90 and 11/95 at least 0.99 (Table~\ref{tab:confidence}). Therefore confidence is not a safety guarantee. These distributions are descriptive and are not a formal calibration assessment.
+
+\begin{table}[H]
+\centering
+\caption{Predicted-class confidence for headline validation prediction records.}
+\label{tab:confidence}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Group or threshold} & \textbf{Records} & \textbf{Mean} & \textbf{Median / share}\\ \midrule
+Correct predictions & 5,041 & 0.9884 & 0.99996\\
+Incorrect predictions & 95 & 0.8166 & 0.8429\\
+Incorrect, confidence $\geq0.90$ & 38 & --- & 40.0\%\\
+Incorrect, confidence $\geq0.95$ & 23 & --- & 24.2\%\\
+Incorrect, confidence $\geq0.99$ & 11 & --- & 11.6\%\\ \bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.73\linewidth]{assets/headline_confidence_correct_vs_error.png}
+\caption{Density of predicted-class probability for correct and incorrect headline validation records pooled across three seeds. Some incorrect predictions remain highly confident.}
+\label{fig:confidence}
+\end{figure}
+
+\subsection{Single test-set reading}
+The validation-selected headline condition is frozen: full-data ImageNet ResNet-18 fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. However, the Project Lead has not authorized Stage D. The provider exposes only official training and validation splits, and the analysis manifest records \texttt{test\_evaluated: false}. Consequently, this draft contains no test number. \pending{After explicit authorization, insert exactly one three-seed test reading of the frozen checkpoints, with mean and sample SD, and make no test-driven changes or reruns.}
+
+\section{Discussion and Limitations}
+The controlled validation evidence supports three bounded conclusions. First, task-specific adaptation matters: fine-tuning clearly exceeds the frozen probe at both data scales. Second, data availability matters for all strategies, with especially high instability for scratch training in the 120-image condition. Third, the selected augmented fine-tuning configuration produces the strongest validation result, although its LR differs from the selected unaugmented arm. The strongest aggregate model is not uniformly perfect: immature-granulocyte errors dominate the remaining failure pattern, and repeated high-confidence mistakes show why aggregate metrics and confidence thresholds are insufficient.
+
+Several limitations constrain interpretation. Validation serves multiple roles---LR selection, checkpoint selection, strategy selection, augmentation selection, and current reporting---so it is optimistic relative to an untouched final test. Three seeds provide required spread but cannot characterize all optimization variability. The augmentation contrast couples policy and selected LR. Pooled errors are repeated observations of the same examples. The official low-resolution source limits available morphology, and patient identifiers are unavailable for independent leakage verification. Finally, a curated benchmark cannot establish generalization across laboratories, populations, devices, staining, preparation, or disease contexts.
+
+The report will remain explicitly validation-only unless the gated final reading is authorized. Even after a test reading, the evidence would support benchmark performance rather than clinical validity. External validation, calibration analysis, robustness testing, and human-factor evaluation would be required before considering any practical medical setting.
+
+\section{Responsible Use and AI-Tool Declaration}
+BloodMNIST is used for attributed educational research under CC BY 4.0~\cite{medmnistlicense}. People could be affected if a benchmark classifier were mistaken for a diagnostic tool, especially when morphologically related classes are confused with high confidence. The model must not be used for diagnosis, treatment, triage, autonomous review, or any patient-care decision. Demonstrations must identify outputs as model predictions on a curated benchmark and must not imply clinical approval.
+
+AI tools were used for code assistance, debugging, evidence checks, quantitative analysis, documentation review, and language drafting. ChatGPT-assisted work was already declared in the approved progress report. OpenCode coding-agent assistance was used to inspect the repository, implement and verify the artifact-driven analysis workflow, check calculations against saved evidence, and draft this report. The authors remain responsible for executing the experiments, checking provenance and calculations, validating all claims and references, understanding submitted code, and editing the final text. \pending{Team members must confirm that this is the complete AI-tool list and add any other tool, model, or purpose used before submission.}
+
+\section{Contribution Statement}
+\pending{Kaung Min Khant: replace this marker with one paragraph in Kaung Min Khant's own words describing specific contributions to data preparation, implementation, experiments, analysis, report writing, and demonstration preparation.}
+
+\pending{Padamyar Khin: replace this marker with one paragraph in Padamyar Khin's own words describing specific contributions to data preparation, implementation, experiments, analysis, report writing, and demonstration preparation.}
+
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{yang2023medmnist}
+J. Yang et al., ``MedMNIST v2---A large-scale lightweight benchmark for 2D and 3D biomedical image classification,'' \emph{Scientific Data}, vol. 10, art. 41, 2023. \url{https://doi.org/10.1038/s41597-022-01721-8}.
+
+\bibitem{acevedo2020dataset}
+A. Acevedo et al., ``A dataset of microscopic peripheral blood cell images for development of automatic recognition systems,'' \emph{Data in Brief}, vol. 30, art. 105474, 2020. \url{https://doi.org/10.1016/j.dib.2020.105474}.
+
+\bibitem{medmnistlicense}
+MedMNIST, ``MedMNIST repository and dataset licence,'' GitHub repository README, accessed 14 November 2026. \url{https://github.com/MedMNIST/MedMNIST}.
+
+\bibitem{resnet}
+K. He, X. Zhang, S. Ren, and J. Sun, ``Deep residual learning for image recognition,'' in \emph{Proceedings of CVPR}, 2016, pp. 770--778. \url{https://doi.org/10.1109/CVPR.2016.90}.
+
+\bibitem{pytorch}
+A. Paszke et al., ``PyTorch: An imperative style, high-performance deep learning library,'' in \emph{Advances in Neural Information Processing Systems}, vol. 32, 2019.
+
+\bibitem{torchvision}
+PyTorch Contributors, ``TorchVision: Datasets, transforms and models specific to computer vision,'' software library. \url{https://github.com/pytorch/vision}.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Complete Experimental Configurations}\label{app:configs}
+\subsection{Common configuration}
+\begin{table}[H]
+\centering
+\caption{Settings shared by controlled neural runs.}
+\small
+\begin{tabularx}{\linewidth}{@{}L{.30\linewidth}Y@{}}
+\toprule
+\textbf{Setting} & \textbf{Value}\\ \midrule
+Dataset & Official BloodMNIST 28px archive; official train and validation only\\
+Training scales & Fixed 120-image 1\% membership; all 11,959 official training images\\
+Validation & All 1,712 official validation images, deterministic order, no random augmentation\\
+Input transform & One resize to $224\times224$, tensor conversion, ImageNet normalization\\
+Architecture & ResNet-18 with eight-output linear classifier\\
+Loss / optimizer / schedule & Cross-entropy / AdamW / cosine learning-rate decay\\
+Epochs / batch size & 20 / 64\\
+Weight decay & 0.0001\\
+Seeds & 42, 123, 2026 for selected conditions; seed 2026 for LR selection\\
+Checkpoint rule & Highest validation macro-F1 per seed; report reloaded \texttt{best\_model.pt}\\
+Compute & Google Colab NVIDIA Tesla T4 for reviewed neural evidence\\
+Test policy & Locked and not loaded pending explicit Stage D authorization\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Strategy, LR grids, and selections}
+\begin{table}[H]
+\centering
+\caption{All main strategy/data-scale LR grids and frozen selections.}
+\small
+\begin{tabularx}{\linewidth}{@{}Y L{.16\linewidth} L{.27\linewidth} L{.16\linewidth}@{}}
+\toprule
+\textbf{Strategy} & \textbf{Data} & \textbf{LR candidates} & \textbf{Selected LR}\\ \midrule
+Linear probe, ImageNet backbone frozen & 1\% & 0.0001, 0.001, 0.01 & 0.01\\
+Linear probe, ImageNet backbone frozen & 100\% & 0.0001, 0.001, 0.01 & 0.01\\
+Full fine-tuning, ImageNet initialization & 1\% & 0.00001, 0.0001, 0.001 & 0.001\\
+Full fine-tuning, ImageNet initialization & 100\% & 0.00001, 0.0001, 0.001 & 0.0001\\
+Scratch, random initialization & 1\% & 0.0001, 0.001, 0.01 & 0.001\\
+Scratch, random initialization & 100\% & 0.0001, 0.001, 0.01 & 0.0001\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Augmentation configurations and LR selection.}
+\small
+\begin{tabularx}{\linewidth}{@{}L{.15\linewidth}Y L{.25\linewidth} L{.15\linewidth}@{}}
+\toprule
+\textbf{Policy} & \textbf{Training transform} & \textbf{LR candidates} & \textbf{Selected LR}\\ \midrule
+None & Resize, tensor conversion, ImageNet normalization & 0.00001, 0.0001, 0.001 & 0.0001 (reused main arm)\\
+Proposal & Resize; random horizontal and vertical flips; random rotation up to $\pm15^\circ$; tensor conversion; ImageNet normalization & 0.00001, 0.0001, 0.001 & 0.001\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Evidence and reproduction}
+The sole execution interface is \texttt{notebooks/colab\_run.ipynb}. The notebook preserves every completed validation matrix, records source commits in run evidence, and has no active training configurations after validation completion. Derived report evidence is in \texttt{runs/validation-analysis.zip}; its SHA-256 is \texttt{be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd}. The package contains the included-run table, seven-condition summary, seed-level and aggregate per-class tables, headline error records, source archive hashes, and the figures used here. The analysis manifest explicitly records validation-only scope and the locked-test policy.
+
+\pending{Before submission, add the final README reproduction instruction, headline-weight location or download link, final test evidence if authorized, and final source commit.}
+
+\end{document}

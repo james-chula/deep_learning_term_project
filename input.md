@@ -26,6 +26,8 @@ These are the source documents that define the project requirements and approved
 
 Use the course specification and proposal feedback as the primary external requirements. Use the approved progress report as the accepted record of previously reported progress. For current implementation status, protocol decisions, and approved evidence, consult [`PROJECT_STATE.md`](PROJECT_STATE.md), [`DECISION_LOG.md`](DECISION_LOG.md), and [`docs/FINAL_EXPERIMENT_PROTOCOL.md`](docs/FINAL_EXPERIMENT_PROTOCOL.md).
 
-For completed validation-stage evidence, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records Stage A LR decisions, Stage B strategy results, the Stage C augmentation comparison, and the frozen validation headline. The separate [`docs/FINAL_TEST_AUTHORIZATION.md`](docs/FINAL_TEST_AUTHORIZATION.md) records the frozen condition and currently blocks test evaluation as `not_authorized`.
+For completed validation-stage evidence, use [`docs/EXPERIMENT_STAGE_HANDOFF.md`](docs/EXPERIMENT_STAGE_HANDOFF.md). It records Stage A LR decisions, Stage B strategy results, the Stage C augmentation comparison, and the frozen validation headline. The separate [`docs/FINAL_TEST_AUTHORIZATION.md`](docs/FINAL_TEST_AUTHORIZATION.md) records authorization `stage-d-2026-12-03-001`; the isolated final-test path is available in the sole Colab notebook.
+
+For evidence-backed interpretation and report/presentation wording, use [`reports/final/VALIDATION_FINDINGS.md`](reports/final/VALIDATION_FINDINGS.md). It maps the validation-only claims, per-class findings, confusion and confidence analysis, limitations, and report-ready figures to the generated files under `runs/validation-analysis/`.
 
 Do not treat drafts, static checks, pilot runs, or unreviewed artifacts as approved experimental results.

@@ -1,7 +1,7 @@
-"""Get approved BloodMNIST training and validation loaders.
+"""Get approved BloodMNIST loaders.
 
-The shared provider constructs only official train and validation data. The test
-set is not constructed, exposed, or evaluated by this workflow.
+Ordinary workflows construct only train and validation data. The isolated Stage D
+API exposes the official test split only under the recorded authorization ID.
 """
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from pathlib import Path
 from torch.utils.data import DataLoader
 from torchvision import transforms
 
-from bloodmnist_baselines import build_provider_datasets
+from bloodmnist_baselines import build_authorized_test_dataset, build_provider_datasets
 
 
 def make_transforms(image_size, augmentation_policy):
@@ -76,4 +76,21 @@ def get_data_loaders(config):
         DataLoader(datasets.val, batch_size=config["batch_size"], shuffle=False,
                    num_workers=config["num_workers"], pin_memory=True),
         metadata,
+    )
+
+
+def get_authorized_test_loader(*, authorization_id, audit_manifest_path, image_size=224,
+                               batch_size=64, num_workers=2):
+    """Return the deterministic official test loader for authorized Stage D only."""
+    _, test_transform = make_transforms(image_size, "none")
+    dataset = build_authorized_test_dataset(
+        authorization_id=authorization_id,
+        audit_manifest_path=audit_manifest_path,
+        image_size=image_size,
+        test_transform=test_transform,
+    )
+    return (
+        DataLoader(dataset.test, batch_size=batch_size, shuffle=False,
+                   num_workers=num_workers, pin_memory=True),
+        dataset.metadata,
     )

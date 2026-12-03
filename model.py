@@ -5,6 +5,13 @@ from torch import nn
 from torchvision.models import ResNet18_Weights, resnet18
 
 
+def create_checkpoint_model(num_classes=8):
+    """Build ResNet-18 for strict loading of a complete trained checkpoint."""
+    model = resnet18(weights=None)
+    model.fc = nn.Linear(model.fc.in_features, num_classes)
+    return model
+
+
 def create_model(num_classes=8, mode="finetune"):
     """Return the configured ResNet-18 with an eight-class output layer.
 
