@@ -155,4 +155,8 @@ Every run now saves `validation_outputs.npz` plus `validation_outputs_manifest.j
 
 ## 2 December 2026 — Stage A completed and Stage B configured
 
-All 20 Stage A runs succeeded on Tesla T4 at recorded source commit `916a73abdc6a07742626f711580baf6032bd6974`; all individual archives and required evidence checks passed. Selected LRs are linear probe 1%/100% = 0.01/0.01, fine-tuning 1%/100% = 0.001/0.0001, and scratch 1%/100% = 0.001/0.0001. The notebook preserves Stage A in `RUN_CONFIGS_STAGE_A`, defines the 12 seed-42/123 confirmation runs in `RUN_CONFIGS_STAGE_B`, and sets `ACTIVE_RUN_CONFIGS` to Stage B. Matching seed-2026 Stage A results will be reused for three-seed aggregation.
+All 20 Stage A runs succeeded on Tesla T4 at recorded source commit `916a73abdc6a07742626f711580baf6032bd6974`; all individual archives and required evidence checks passed. Selected LRs are linear probe 1%/100% = 0.01/0.01, fine-tuning 1%/100% = 0.001/0.0001, and scratch 1%/100% = 0.001/0.0001. The notebook preserves Stage A in `RUN_CONFIGS_STAGE_A`, defines the 12 seed-42/123 confirmation runs in `RUN_CONFIGS_STAGE_B`, and reuses matching seed-2026 Stage A results for three-seed aggregation.
+
+## 3 December 2026 — Stage B completed; Stage C selection configured
+
+All 12 Stage B runs succeeded on Tesla T4 and passed required evidence checks. Fine-tuning won the frozen 100%-data strategy selection with three-seed validation macro-F1 0.971710 ± 0.002340, versus scratch 0.966626 ± 0.004522 and linear probe 0.856744 ± 0.001036. The notebook now preserves Stage B and activates `RUN_CONFIGS_STAGE_C_SELECTION`: three 100%-data fine-tuning runs with proposal augmentation, seed 2026, and LRs 0.00001, 0.0001, and 0.001.

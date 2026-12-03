@@ -82,17 +82,33 @@ selected LR + seed 2026  (reused from Stage A)
 
 Report mean and sample standard deviation across the three seeds for accuracy, macro-F1, and macro one-vs-rest ROC-AUC. Preserve per-class precision, recall, F1, support, and prevalence without hiding seed variation.
 
+## Stage B results and strategy decision
+
+All 12 Stage B runs succeeded on Tesla T4. Combining seeds 42 and 123 with each matching selected seed-2026 Stage A run produced:
+
+| Strategy | Data | Accuracy mean ± sample SD | Macro-F1 mean ± sample SD | Macro OvR ROC-AUC mean ± sample SD |
+|---|---:|---:|---:|---:|
+| `linear_probe` | 1% | 0.676791 ± 0.020671 | 0.629072 ± 0.025480 | 0.927379 ± 0.002847 |
+| `finetune` | 1% | 0.808411 ± 0.020742 | 0.772695 ± 0.022539 | 0.964513 ± 0.004083 |
+| `scratch` | 1% | 0.730530 ± 0.080502 | 0.670532 ± 0.087389 | 0.949850 ± 0.011691 |
+| `linear_probe` | 100% | 0.872664 ± 0.001545 | 0.856744 ± 0.001036 | 0.985647 ± 0.000075 |
+| `finetune` | 100% | 0.972352 ± 0.002051 | **0.971710 ± 0.002340** | 0.998989 ± 0.000217 |
+| `scratch` | 100% | 0.968069 ± 0.003217 | 0.966626 ± 0.004522 | 0.998407 ± 0.000248 |
+
+By the frozen rule, `finetune` is selected for Stage C because it has the highest three-seed mean validation macro-F1 at 100% data. No tie-break was needed. Its no-augmentation LR is 0.0001, but the augmented arm receives its own independent LR sweep as required.
+
+Stage A and Stage B recorded different source commits, but comparison of those commits found no changes to `config.py`, `data.py`, `model.py`, `train.py`, or `run_experiment.py`; differences were orchestration, tests, and documentation only. Reuse of matching seed-2026 Stage A results is therefore accepted.
+
 ## Stage C: augmentation comparison
 
-After Stage B aggregation:
+The notebook now activates three `augmentation_selection` runs for `finetune`, 100% data, `augmentation_policy="proposal"`, seed 2026, and LRs 0.00001, 0.0001, and 0.001.
 
-1. Select the best 100%-data strategy by three-seed mean validation macro-F1.
-2. Resolve an exact tie by lower sample standard deviation, then lower compute cost.
-3. For that strategy only, run `augmentation_policy="proposal"` at 100% data with its same three prespecified LR candidates and seed 2026.
-4. Select the augmented LR by validation macro-F1, with the same lower-LR exact-tie rule.
-5. Run the selected augmented configuration at seeds 42 and 123.
-6. Reuse its selected seed-2026 augmentation run as the third result.
-7. Compare augmentation `none` versus `proposal` using three-seed mean and sample standard deviation.
+After those three runs:
+
+1. Select the augmented LR by validation macro-F1, resolving an exact tie by lower LR.
+2. Run the selected augmented configuration at seeds 42 and 123.
+3. Reuse its selected seed-2026 augmentation run as the third result.
+4. Compare augmentation `none` versus `proposal` using three-seed mean and sample standard deviation.
 
 This stage adds **5 neural runs** when the existing unaugmented arm is reused: three augmented LR-selection runs plus two seed-confirmation runs.
 

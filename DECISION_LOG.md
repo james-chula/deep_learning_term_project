@@ -52,3 +52,7 @@ At the user's direction, the notebook no longer requires a fixed 40-character co
 ## 2 December 2026 — Stage A learning rates selected
 
 All 20 Stage A runs succeeded and passed archive, evidence, provenance, configuration, and locked-test checks. Validation macro-F1 selected the following LRs independently: linear probe 1%/100% = 0.01/0.01; fine-tuning 1%/100% = 0.001/0.0001; scratch 1%/100% = 0.001/0.0001. No exact tie occurred. These six choices are frozen for Stage B. The matching seed-2026 Stage A runs will be reused, and Stage B adds only seeds 42 and 123.
+
+## 3 December 2026 — Stage B selects fine-tuning for augmentation
+
+All 12 Stage B runs succeeded and passed evidence checks. At 100% data, three-seed mean validation macro-F1 ± sample SD was 0.856744 ± 0.001036 for linear probe, 0.971710 ± 0.002340 for fine-tuning, and 0.966626 ± 0.004522 for scratch. Fine-tuning is selected for Stage C by the highest mean; no tie-break was required. Stage C gives 100%-data augmented fine-tuning an independent seed-2026 sweep over the proposal-prespecified LRs 0.00001, 0.0001, and 0.001.
