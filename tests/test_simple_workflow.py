@@ -115,8 +115,9 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn('STAGE_C_STRATEGY = "finetune"', text)
         self.assertIn('STAGE_C_SCALE = "100pct"', text)
         self.assertIn("STAGE_C_SELECTED_LR = 0.001", text)
-        self.assertIn('ACTIVE_STAGE = "stage_c_augmentation_confirmation"', text)
-        self.assertIn("ACTIVE_RUN_CONFIGS = RUN_CONFIGS_STAGE_C_CONFIRMATION", text)
+        self.assertIn('ACTIVE_STAGE = "validation_complete_no_active_runs"', text)
+        self.assertIn("ACTIVE_RUN_CONFIGS = []", text)
+        self.assertIn("validate_run_configs(ACTIVE_RUN_CONFIGS)", text)
         self.assertIn("assert len(RUN_CONFIGS_STAGE_C_SELECTION) == 3", text)
         self.assertIn("assert len(RUN_CONFIGS_STAGE_C_CONFIRMATION) == 2", text)
         self.assertIn('"experiment_stage": "augmentation_selection"', text)
@@ -141,6 +142,7 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn("def run_one(", text)
         self.assertIn("FAILED [{run_id}]", text)
         self.assertIn("Failed run IDs:", text)
+        self.assertIn("No active training runs. Skipping empty batch packaging.", text)
         self.assertIn('"run_id": run_id', text)
         self.assertIn('provider_metadata["test_policy"] == "locked_not_loaded"', text)
         self.assertIn("Reset after preview iteration/model creation for reproducible training", text)
@@ -159,15 +161,41 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
             "canonical_class_names", "display_class_names",
         ]:
             self.assertIn(f'"{field}"', source)
+        module = ast.parse(source)
+        save_outputs = next(
+            node for node in module.body
+            if isinstance(node, ast.FunctionDef) and node.name == "save_validation_outputs"
+        )
+        save_outputs_source = ast.get_source_segment(source, save_outputs)
         for derived_field in [
             '"mistake_positions":', '"logits":', '"per_example_losses":',
             '"confidence":', '"prediction_margin":', '"predictive_entropy":',
             '"confusion_counts":', '"class_support":', '"class_prevalence":',
         ]:
-            self.assertNotIn(derived_field, source)
+            self.assertNotIn(derived_field, save_outputs_source)
         self.assertIn("save source arrays only", source)
         self.assertIn("save_validation_outputs(selected_result", notebook)
         self.assertIn("def create_artifact_zip", source)
+
+    def test_validation_analysis_is_artifact_driven_and_locked(self):
+        source = self.read("run_experiment.py")
+        notebook = self.read("notebooks/colab_run.ipynb")
+        for function in [
+            "discover_run_archives", "load_validation_evidence",
+            "aggregate_validation_conditions", "per_class_validation_summary",
+            "derive_validation_analysis", "save_validation_analysis_package",
+        ]:
+            self.assertIn(f"def {function}", source)
+        self.assertIn("allow_pickle=False", source)
+        self.assertIn("std(ddof=1)", source)
+        self.assertIn('metadata.get("test_policy") != "locked_not_loaded"', source)
+        self.assertIn('provider.get("test_policy") != "locked_not_loaded"', source)
+        self.assertIn('"scope": "validation_only"', source)
+        self.assertIn('"test_evaluated": False', source)
+        self.assertIn("Validation evidence import", notebook)
+        self.assertIn("validation-analysis-evidence.zip", notebook)
+        self.assertIn("Validation analysis and report figures", notebook)
+        self.assertIn("ACTIVE_RUN_CONFIGS = []", notebook)
 
     def test_diagnostic_plots_use_display_class_names(self):
         source = self.read("run_experiment.py")

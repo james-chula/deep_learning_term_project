@@ -9,9 +9,9 @@ This repository contains one validation-only workflow for four conditions:
 - `finetune`: ImageNet-pretrained ResNet-18 with all parameters trainable;
 - `scratch`: randomly initialized ResNet-18 with all parameters trainable.
 
-The approved progress report is `reports/progress/PROGRESS_REPORT.pdf`; its maintained source is `reports/progress/PROGRESS_REPORT.tex`. It includes the verified 1%-versus-100% validation comparison. The latest project record (`PROJECT_STATE.md`, 15 November 2026) designates the Colab Tesla T4 rerun as the authoritative fixed-1% evidence; compact results are under `artifacts/progress_1pct_gpu/`. The comparisons are single-seed validation results, not final model evidence. Multi-seed aggregation, independent learning-rate selection, random initialization, and augmentation ablation remain incomplete.
+The approved progress report is `reports/progress/PROGRESS_REPORT.pdf`; its maintained source is `reports/progress/PROGRESS_REPORT.tex`, but it is now a historical single-seed milestone. The controlled validation study is complete: `docs/EXPERIMENT_STAGE_HANDOFF.md` records the three-seed strategy and augmentation results, while `docs/FINAL_TEST_AUTHORIZATION.md` freezes the validation-selected headline condition.
 
-The test split remains locked. The active provider constructs only official `train` and `val` datasets; no execution interface, configuration, or mode can request test data. Do not present implementation, documentation, or an incomplete/unreviewed run as experimental evidence.
+The test split remains locked and not authorized. The active provider constructs only official `train` and `val` datasets; no execution interface, configuration, or mode can request test data. Do not present validation findings as final test performance.
 
 ## Layout and public interfaces
 
@@ -51,11 +51,11 @@ Do not replace the fixed 1% membership with a newly sampled subset. A planned co
 1. Ensure the latest intended project changes are available on the repository's default branch.
 2. Open `notebooks/colab_run.ipynb` in Google Colab. Keep `USE_GPU=True` for reviewed T4 evidence; `False` is available for CPU pilot/debug runs and is recorded in provenance.
 3. The setup stage removes any stale `/content/project` checkout, clones the latest default-branch version, records the resolved source commit, installs `requirements-colab.txt`, and sets `MEDMNIST_DATA_ROOT=/content/medmnist`. Dataset files therefore remain outside the checkout.
-4. Maintain identified runs in stage-specific lists. The notebook preserves completed Stages A and B plus the Stage C LR sweep, defines augmented confirmation in `RUN_CONFIGS_STAGE_C_CONFIRMATION`, and executes only the list assigned to `ACTIVE_RUN_CONFIGS` (currently the two Stage C confirmation runs). Each run starts from fresh repository defaults; duplicate identities, unknown keys, and invalid modes fail before execution.
-5. Execute the notebook stages to inspect provenance, data samples, and model setup; run training/validation through the modular APIs; reload the macro-F1-selected checkpoint; render diagnostics; and package per-run and batch evidence.
-6. Retain each `outputs/<timestamp>_<run-name>_<mode>/` directory or ZIP together with `batch_results.json`, the source commit, and the exact saved configuration.
+4. Maintain identified runs in stage-specific lists. The notebook preserves the completed Stage A, Stage B, Stage C selection, and Stage C confirmation matrices. Validation is complete, so `ACTIVE_RUN_CONFIGS` is intentionally empty. The final-test path remains absent and blocked by `docs/FINAL_TEST_AUTHORIZATION.md` until explicit Project Lead authorization.
+5. For completed validation analysis, upload `validation-analysis-evidence.zip` in the notebook's validation-evidence section. This compact bundle contains the required JSON/NPZ evidence for all 37 runs and original-archive hashes, but omits checkpoints and already-derived run figures. The notebook reproduces the seven selected three-seed aggregates and exports a separate analysis ZIP with tables, figures, hashes, and a validation-only manifest.
+6. Retain the original source evidence and the exported analysis ZIP. The analysis never modifies original run evidence, retrains a model, or loads the test split.
 
-The notebook is intentionally a composer rather than a minimal launcher: it owns interactive sequencing, batch policy, device checks, previews, status reporting, and downloads while reusing the repository modules for computation and safety rules. Reviewed GPU evidence requires and records an NVIDIA T4.
+The notebook is intentionally a composer rather than a minimal launcher: it owns interactive sequencing, batch policy, evidence import, presentation, status reporting, and downloads while reusing repository modules for safety-critical computation. Reviewed GPU evidence requires and records an NVIDIA T4; artifact-only analysis does not require retraining.
 
 ## Safety and data contract
 

@@ -163,4 +163,12 @@ All 12 Stage B runs succeeded on Tesla T4 and passed required evidence checks. F
 
 ## 3 December 2026 — Stage C LR selected; confirmation configured
 
-All three proposal-augmentation LR-selection runs succeeded on Tesla T4 and passed archive, controlled-configuration, evidence, selected-checkpoint, validation-output schema, and locked-test checks. Seed-2026 validation macro-F1 was 0.967402 at LR 0.00001, 0.980133 at LR 0.0001, and 0.980249 at LR 0.001. LR 0.001 is frozen as the augmented LR by the highest macro-F1; no exact tie occurred. The notebook preserves the sweep in `RUN_CONFIGS_STAGE_C_SELECTION` and activates two `augmentation_confirmation` runs in `RUN_CONFIGS_STAGE_C_CONFIRMATION` for seeds 42 and 123. The selected seed-2026 run will be reused as the third result.
+All three proposal-augmentation LR-selection runs succeeded on Tesla T4 and passed archive, controlled-configuration, evidence, selected-checkpoint, validation-output schema, and locked-test checks. Seed-2026 validation macro-F1 was 0.967402 at LR 0.00001, 0.980133 at LR 0.0001, and 0.980249 at LR 0.001. LR 0.001 was frozen as the augmented LR by the highest macro-F1; no exact tie occurred.
+
+## 3 December 2026 — validation complete; headline frozen
+
+Both Stage C confirmation runs succeeded on Tesla T4 and passed required checks. Combining them with the selected seed-2026 run gives proposal augmentation accuracy 0.981503 ± 0.000674, macro-F1 0.980110 ± 0.000557, and macro OvR ROC-AUC 0.999440 ± 0.000124. This exceeds the no-augmentation macro-F1 of 0.971710 ± 0.002340. The frozen validation headline is 100%-data fine-tuning with proposal augmentation and LR 0.001. Every validation matrix remains in the notebook, but `ACTIVE_RUN_CONFIGS` is empty. Stage D remains blocked with test authorization recorded as `not_authorized` in `docs/FINAL_TEST_AUTHORIZATION.md`.
+
+## 3 December 2026 — artifact-driven validation analysis added
+
+The sole Colab notebook now includes validation-evidence import, fail-closed archive/schema/metric checks, seven-condition three-seed aggregation, headline per-class metrics with prevalence, pooled descriptive confusion matrices, confidence/error analysis, and a separate downloadable analysis package. Shared derivation lives in `run_experiment.py`; original run ZIPs remain immutable. A local integration run over all 37 controlled archives reproduced the recorded aggregates and generated the expected CSV/PNG/JSON package without training or test access.

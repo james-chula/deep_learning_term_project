@@ -111,9 +111,16 @@ The three `augmentation_selection` runs for `finetune`, 100% data, `augmentation
 
 By the frozen rule, LR **0.001** is selected because it has the highest seed-2026 validation macro-F1. The difference from LR 0.0001 is small but not an exact tie, so the lower-LR tie-break does not apply. This decision was made without test data.
 
-The notebook preserves the three selection runs in `RUN_CONFIGS_STAGE_C_SELECTION` and activates `RUN_CONFIGS_STAGE_C_CONFIRMATION`, containing only seeds 42 and 123 at LR 0.001. The selected seed-2026 run is reused as the third result. After both confirmation runs are validated, compare augmentation `none` versus `proposal` using three-seed mean and sample standard deviation.
+The notebook preserves the three selection runs in `RUN_CONFIGS_STAGE_C_SELECTION` and the two confirmation runs in `RUN_CONFIGS_STAGE_C_CONFIRMATION`. Seeds 42 and 123 succeeded on Tesla T4 at source commit `dac54ae20fd82181caf1407d67881cacec959632`; core workflow files were unchanged from the Stage C selection commit. Both runs passed archive, configuration, evidence, selected-checkpoint, validation-output, deterministic-order, and locked-test checks. The selected seed-2026 result is reused as the third result.
 
-This stage adds **5 neural runs** when the existing unaugmented arm is reused: three augmented LR-selection runs plus two seed-confirmation runs.
+| Augmentation | LR | Accuracy mean ± sample SD | Macro-F1 mean ± sample SD | Macro OvR ROC-AUC mean ± sample SD |
+|---|---:|---:|---:|---:|
+| `none` | 0.0001 | 0.972352 ± 0.002051 | 0.971710 ± 0.002340 | 0.998989 ± 0.000217 |
+| **`proposal`** | **0.001** | **0.981503 ± 0.000674** | **0.980110 ± 0.000557** | **0.999440 ± 0.000124** |
+
+By the frozen comparison rule, `proposal` augmentation is selected for the validation headline because it has the higher three-seed mean validation macro-F1. Its absolute macro-F1 increase over `none` is 0.008400. All validation runs are now complete. The notebook preserves every matrix but sets `ACTIVE_RUN_CONFIGS = []` to prevent accidental reruns or progression into test evaluation.
+
+This stage used **5 neural runs** with reuse: three augmented LR-selection runs plus two seed-confirmation runs.
 
 ## Stage D: freeze and final test gate
 
@@ -139,8 +146,8 @@ Across the complete plan, eligible reuse gives 35 neural validation executions, 
 
 ## Next checklist
 
-1. Review the displayed two-run Stage C confirmation plan before training.
-2. Run seeds 42 and 123 on a T4 and retain both per-run ZIPs plus `batch_results.json`.
-3. Validate both runs and combine them with the selected augmented seed-2026 LR-0.001 run.
-4. Compute the augmented three-seed mean and sample standard deviation.
-5. Compare `proposal` against the existing `none` result, record the validation-selected headline condition, and prepare—but do not bypass—the final-test authorization gate.
+1. Review the completed validation evidence and frozen headline condition in `docs/FINAL_TEST_AUTHORIZATION.md`.
+2. Do not add or use a test-loading path while authorization remains `not_authorized`.
+3. If the Project Lead explicitly authorizes Stage D, record that authorization before implementing the single final-test path.
+4. Evaluate only the frozen three-seed headline condition using each seed's validation-selected checkpoint.
+5. Do not change settings or rerun Stage D after observing test results.

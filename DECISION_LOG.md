@@ -60,3 +60,7 @@ All 12 Stage B runs succeeded and passed evidence checks. At 100% data, three-se
 ## 3 December 2026 — Stage C augmented learning rate selected
 
 All three augmentation-selection runs succeeded and passed archive, configuration, evidence, selected-checkpoint, validation-output, and locked-test checks. Seed-2026 validation macro-F1 was 0.967402 at LR 0.00001, 0.980133 at LR 0.0001, and 0.980249 at LR 0.001. LR 0.001 is selected by the highest macro-F1. The result was not an exact tie, so the lower-LR tie-break was not used. The choice is frozen for augmented confirmation; seeds 42 and 123 will be run and the selected seed-2026 result reused.
+
+## 3 December 2026 — validation headline frozen after Stage C
+
+Both augmented confirmation runs succeeded and passed evidence checks. Across seeds 42, 123, and 2026, proposal augmentation achieved validation macro-F1 0.980110 ± 0.000557, versus 0.971710 ± 0.002340 without augmentation. The frozen validation headline is therefore 100%-data ImageNet-initialized fine-tuning with proposal augmentation, LR 0.001, 20 epochs, batch size 64, weight decay 0.0001, and checkpoint selection solely by validation macro-F1. Test evaluation remains locked and not authorized.

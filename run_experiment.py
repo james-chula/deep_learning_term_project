@@ -5,11 +5,14 @@ previews, diagnostics, and evidence downloads. No test split is loaded,
 requested, or evaluated.
 """
 import csv
+import hashlib
+import io
 import json
 import random
 import subprocess
 import os
 import shutil
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -425,6 +428,578 @@ def save_validation_diagnostics(labels, predictions, metrics, validation_loader,
     save_confusion_matrices(labels, predictions, class_names, output_folder)
     save_per_class_chart(metrics, class_names, output_folder)
     save_misclassified_samples(validation_loader, predictions, class_names, output_folder)
+
+
+def _analysis_json_from_zip(archive, filename, *, required=True):
+    matches = [name for name in archive.namelist() if Path(name).name == filename]
+    if not matches and not required:
+        return None
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one {filename} in run archive; found {len(matches)}.")
+    return json.loads(archive.read(matches[0]).decode("utf-8"))
+
+
+def _analysis_npz_from_zip(archive):
+    matches = [name for name in archive.namelist() if Path(name).name == "validation_outputs.npz"]
+    if len(matches) != 1:
+        raise ValueError(
+            "Expected exactly one validation_outputs.npz in run archive; "
+            f"found {len(matches)}."
+        )
+    with np.load(io.BytesIO(archive.read(matches[0])), allow_pickle=False) as payload:
+        return {name: payload[name].copy() for name in payload.files}
+
+
+def _safe_zip_members(archive):
+    """Reject archive members that could escape their extraction destination."""
+    for member in archive.infolist():
+        path = Path(member.filename)
+        if path.is_absolute() or ".." in path.parts:
+            raise ValueError(f"Unsafe ZIP member: {member.filename}")
+
+
+def sha256_file(path):
+    """Return the SHA-256 digest of an immutable source evidence archive."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def discover_run_archives(batch_sources):
+    """Index nested batch ZIPs or directories of individual run ZIPs."""
+    discovered = []
+    for source in map(Path, batch_sources):
+        if source.is_dir():
+            run_paths = sorted(source.glob("*.zip"))
+            if not run_paths:
+                raise ValueError(f"No individual run ZIPs found in {source}.")
+            for run_path in run_paths:
+                discovered.append({
+                    "batch_path": str(source),
+                    "batch_sha256": None,
+                    "archive_name": run_path.name,
+                    "run_path": str(run_path),
+                    "batch_member": None,
+                })
+            continue
+        if not source.is_file():
+            raise FileNotFoundError(f"Batch source not found: {source}")
+        with zipfile.ZipFile(source) as batch:
+            _safe_zip_members(batch)
+            run_members = sorted(
+                member for member in batch.namelist()
+                if member.lower().endswith(".zip")
+            )
+        if not run_members:
+            raise ValueError(f"No individual run ZIPs found in {source}.")
+        batch_digest = sha256_file(source)
+        for member in run_members:
+            discovered.append({
+                "batch_path": str(source),
+                "batch_sha256": batch_digest,
+                "archive_name": Path(member).name,
+                "run_path": None,
+                "batch_member": member,
+            })
+    return discovered
+
+
+def _read_run_archive(run_archive):
+    run_path = run_archive.get("run_path")
+    if run_path:
+        return Path(run_path).read_bytes()
+    with zipfile.ZipFile(run_archive["batch_path"]) as batch:
+        _safe_zip_members(batch)
+        return batch.read(run_archive["batch_member"])
+
+
+def _analysis_close(left, right, tolerance=1e-6):
+    if left is None or right is None:
+        return left is right
+    return bool(np.isclose(float(left), float(right), rtol=tolerance, atol=tolerance))
+
+
+def load_validation_evidence(run_archive, *, expected_validation_count=1712):
+    """Load and fail-closed validate one immutable validation run archive."""
+    archive_bytes = _read_run_archive(run_archive)
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+        _safe_zip_members(archive)
+        config = _analysis_json_from_zip(archive, "config.json")
+        metadata = _analysis_json_from_zip(archive, "run_metadata.json")
+        metrics = _analysis_json_from_zip(archive, "metrics.json")
+        summary = _analysis_json_from_zip(archive, "summary.json")
+        manifest = _analysis_json_from_zip(archive, "validation_outputs_manifest.json")
+        source_archive = _analysis_json_from_zip(
+            archive, "source_archive_manifest.json", required=False
+        )
+        arrays = _analysis_npz_from_zip(archive)
+
+    required_arrays = {
+        "sample_positions", "labels", "predictions", "probabilities",
+        "canonical_class_names", "display_class_names",
+    }
+    if set(arrays) != required_arrays:
+        raise ValueError(
+            f"Validation array set differs for {run_archive['archive_name']}: "
+            f"{sorted(arrays)}"
+        )
+    if manifest.get("schema_version") != 1:
+        raise ValueError("Unsupported validation-output schema version.")
+    if manifest.get("ordering") != "official validation loader order with shuffle=False":
+        raise ValueError("Validation outputs are not in deterministic official order.")
+    manifest_arrays = manifest.get("arrays")
+    if not isinstance(manifest_arrays, dict) or set(manifest_arrays) != required_arrays:
+        raise ValueError("Validation-output manifest array set differs from the schema.")
+    for name, values in arrays.items():
+        declared = manifest_arrays[name]
+        if declared.get("dtype") != str(values.dtype) or declared.get("shape") != list(values.shape):
+            raise ValueError(f"Manifest dtype/shape mismatch for {name}.")
+
+    labels = np.asarray(arrays["labels"], dtype=np.int64)
+    predictions = np.asarray(arrays["predictions"], dtype=np.int64)
+    sample_positions = np.asarray(arrays["sample_positions"], dtype=np.int64)
+    probabilities = np.asarray(arrays["probabilities"], dtype=np.float64)
+    canonical_names = [str(value) for value in arrays["canonical_class_names"].tolist()]
+    display_names = [str(value) for value in arrays["display_class_names"].tolist()]
+    class_count = len(canonical_names)
+    if labels.shape != (expected_validation_count,) or predictions.shape != labels.shape:
+        raise ValueError("Validation labels/predictions do not contain all official examples.")
+    if not np.array_equal(sample_positions, np.arange(expected_validation_count)):
+        raise ValueError("Validation sample positions do not match deterministic official order.")
+    if class_count != CONFIG["num_classes"] or len(display_names) != class_count:
+        raise ValueError("Validation evidence has an unexpected class-name count.")
+    if display_names != display_class_names(canonical_names):
+        raise ValueError("Display class aliases differ from the repository policy.")
+    if np.any(labels < 0) or np.any(labels >= class_count):
+        raise ValueError("Validation labels contain an invalid class ID.")
+    if np.any(predictions < 0) or np.any(predictions >= class_count):
+        raise ValueError("Validation predictions contain an invalid class ID.")
+    if probabilities.shape not in {(expected_validation_count, class_count), (expected_validation_count, 0)}:
+        raise ValueError("Validation probabilities have an unexpected shape.")
+    if probabilities.shape[1]:
+        if not np.isfinite(probabilities).all():
+            raise ValueError("Validation probabilities contain non-finite values.")
+        if np.any(probabilities < -1e-6) or np.any(probabilities > 1 + 1e-6):
+            raise ValueError("Validation probabilities fall outside [0, 1].")
+        if not np.allclose(probabilities.sum(axis=1), 1, rtol=1e-5, atol=1e-5):
+            raise ValueError("Validation probability rows do not sum to one.")
+        if not np.array_equal(probabilities.argmax(axis=1), predictions):
+            raise ValueError("Saved predictions differ from probability argmax.")
+
+    if metadata.get("test_evaluated") is not False:
+        raise ValueError("Run metadata does not retain test_evaluated=false.")
+    if metadata.get("test_policy") != "locked_not_loaded":
+        raise ValueError("Run metadata does not retain the locked test policy.")
+    provider = metadata.get("provider", {})
+    if provider.get("test_policy") != "locked_not_loaded":
+        raise ValueError("Provider metadata does not retain the locked test policy.")
+    if provider.get("validation_examples") != expected_validation_count:
+        raise ValueError("Provider validation count differs from the official split.")
+    if summary.get("test_evaluated") is not False:
+        raise ValueError("Run summary does not retain test_evaluated=false.")
+
+    metadata_config = metadata.get("config")
+    if metadata_config != config:
+        raise ValueError("Run metadata configuration differs from config.json.")
+    context = experiment_context(config)
+    for field in [
+        "condition_id", "experiment_stage", "seed_role", "augmentation_policy",
+        "model_initialization",
+    ]:
+        if metadata.get(field) != context[field] or summary.get(field) != context[field]:
+            raise ValueError(f"Evidence metadata disagrees for {field}.")
+    if summary.get("training_fraction") != context["training_fraction"]:
+        raise ValueError("Summary training fraction differs from configuration.")
+    if summary.get("mode") != config.get("mode"):
+        raise ValueError("Summary mode differs from configuration.")
+
+    recomputed = validation_metrics(
+        labels,
+        predictions,
+        probabilities if probabilities.shape[1] else None,
+    )
+    for field in ["accuracy", "macro_f1", "macro_ovr_roc_auc"]:
+        if field in metrics or field in recomputed:
+            if not _analysis_close(metrics.get(field), recomputed.get(field)):
+                raise ValueError(f"Saved and recomputed {field} differ.")
+    if not _analysis_close(summary.get("best_validation_macro_f1"), recomputed["macro_f1"]):
+        raise ValueError("Summary macro-F1 differs from validation outputs.")
+
+    compact_digest = hashlib.sha256(archive_bytes).hexdigest()
+    archive_name = run_archive["archive_name"]
+    archive_digest = compact_digest
+    if source_archive is not None:
+        archive_name = source_archive.get("original_archive_name", archive_name)
+        archive_digest = source_archive.get("original_archive_sha256")
+        if not isinstance(archive_digest, str) or len(archive_digest) != 64:
+            raise ValueError("Compact evidence lacks a valid original archive SHA-256.")
+    return {
+        "archive_name": archive_name,
+        "archive_sha256": archive_digest,
+        "compact_archive_name": run_archive["archive_name"],
+        "compact_archive_sha256": compact_digest,
+        "batch_path": run_archive["batch_path"],
+        "batch_sha256": run_archive["batch_sha256"],
+        "config": config,
+        "metadata": metadata,
+        "summary": summary,
+        "metrics": recomputed,
+        "sample_positions": sample_positions,
+        "labels": labels,
+        "predictions": predictions,
+        "probabilities": probabilities,
+        "canonical_class_names": canonical_names,
+        "display_class_names": display_names,
+    }
+
+
+def condition_key(evidence):
+    """Return exact reportable settings, excluding seed and stage labels."""
+    config = evidence["config"]
+    return (
+        config["mode"],
+        "1pct" if config["use_fixed_1pct_subset"] else "100pct",
+        config["augmentation_policy"],
+        float(config["learning_rate"]),
+        int(config["epochs"]),
+        int(config["batch_size"]),
+        float(config["weight_decay"]),
+        int(config["image_size"]),
+        evidence["metadata"]["model_initialization"],
+    )
+
+
+def aggregate_validation_conditions(evidence_runs, *, expected_seeds=(42, 123, 2026)):
+    """Aggregate exact selected conditions using mean and sample standard deviation."""
+    grouped = {}
+    for evidence in evidence_runs:
+        grouped.setdefault(condition_key(evidence), []).append(evidence)
+    summaries = []
+    for key, runs in sorted(grouped.items()):
+        seeds = [int(run["config"]["seed"]) for run in runs]
+        if sorted(seeds) != sorted(expected_seeds) or len(set(seeds)) != len(seeds):
+            raise ValueError(f"Condition {key} has incomplete or duplicate seeds: {seeds}")
+        mode, scale, augmentation, learning_rate, epochs, batch_size, weight_decay, image_size, initialization = key
+        row = {
+            "mode": mode,
+            "training_fraction": scale,
+            "augmentation_policy": augmentation,
+            "learning_rate": learning_rate,
+            "epochs": epochs,
+            "batch_size": batch_size,
+            "weight_decay": weight_decay,
+            "image_size": image_size,
+            "model_initialization": initialization,
+            "seeds": sorted(seeds),
+            "run_count": len(runs),
+        }
+        for metric in ["accuracy", "macro_f1", "macro_ovr_roc_auc"]:
+            metric_values = [run["metrics"].get(metric) for run in runs]
+            if any(value is None for value in metric_values):
+                row[f"{metric}_mean"] = None
+                row[f"{metric}_sample_sd"] = None
+                continue
+            values = np.asarray(metric_values, dtype=float)
+            row[f"{metric}_mean"] = float(values.mean())
+            row[f"{metric}_sample_sd"] = float(values.std(ddof=1))
+        summaries.append(row)
+    return summaries
+
+
+def per_class_validation_summary(evidence_runs, *, expected_seeds=(42, 123, 2026)):
+    """Preserve per-seed class metrics and aggregate each class with sample SD."""
+    groups = {}
+    seed_rows = []
+    for evidence in evidence_runs:
+        key = condition_key(evidence)
+        groups.setdefault(key, []).append(evidence)
+        total = len(evidence["labels"])
+        for class_metrics in evidence["metrics"]["per_class"]:
+            class_index = class_metrics["class_index"]
+            seed_rows.append({
+                "condition_key": key,
+                "seed": int(evidence["config"]["seed"]),
+                "class_index": class_index,
+                "canonical_class_name": evidence["canonical_class_names"][class_index],
+                "support": class_metrics["support"],
+                "prevalence": class_metrics["support"] / total,
+                "precision": class_metrics["precision"],
+                "recall": class_metrics["recall"],
+                "f1": class_metrics["f1"],
+            })
+    summaries = []
+    for key, runs in sorted(groups.items()):
+        seeds = sorted(int(run["config"]["seed"]) for run in runs)
+        if seeds != sorted(expected_seeds):
+            raise ValueError(f"Condition {key} has incomplete per-class seeds: {seeds}")
+        relevant = [row for row in seed_rows if row["condition_key"] == key]
+        for class_index in range(len(runs[0]["canonical_class_names"])):
+            rows = [row for row in relevant if row["class_index"] == class_index]
+            supports = {row["support"] for row in rows}
+            prevalences = {row["prevalence"] for row in rows}
+            if len(supports) != 1 or len(prevalences) != 1:
+                raise ValueError("Validation support/prevalence changed across seeds.")
+            summary = {
+                "condition_key": key,
+                "class_index": class_index,
+                "canonical_class_name": rows[0]["canonical_class_name"],
+                "support": rows[0]["support"],
+                "prevalence": rows[0]["prevalence"],
+            }
+            for metric in ["precision", "recall", "f1"]:
+                values = np.asarray([row[metric] for row in rows], dtype=float)
+                summary[f"{metric}_mean"] = float(values.mean())
+                summary[f"{metric}_sample_sd"] = float(values.std(ddof=1))
+            summaries.append(summary)
+    return seed_rows, summaries
+
+
+def derive_validation_analysis(evidence):
+    """Derive in-memory diagnostics from immutable validation source arrays."""
+    labels = evidence["labels"]
+    predictions = evidence["predictions"]
+    probabilities = evidence["probabilities"]
+    class_count = len(evidence["canonical_class_names"])
+    counts = confusion_matrix(labels, predictions, labels=list(range(class_count)))
+    result = {
+        "correct_mask": labels == predictions,
+        "mistake_positions": evidence["sample_positions"][labels != predictions],
+        "confusion_counts": counts,
+        "class_support": np.bincount(labels, minlength=class_count),
+    }
+    result["class_prevalence"] = result["class_support"] / len(labels)
+    if probabilities.shape[1]:
+        sorted_probabilities = np.sort(probabilities, axis=1)
+        confidence = probabilities.max(axis=1)
+        result.update({
+            "confidence": confidence,
+            "true_class_probability": probabilities[np.arange(len(labels)), labels],
+            "prediction_margin": sorted_probabilities[:, -1] - sorted_probabilities[:, -2],
+            "predictive_entropy": -(probabilities * np.log(np.clip(probabilities, 1e-12, 1))).sum(axis=1),
+        })
+    return result
+
+
+def _write_csv(path, rows):
+    rows = list(rows)
+    if not rows:
+        raise ValueError(f"Cannot write empty analysis table: {path}")
+    with Path(path).open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def save_validation_analysis_package(
+    evidence_runs,
+    selected_condition_keys,
+    headline_key,
+    output_folder,
+):
+    """Write separate validation-only report tables and figures from source evidence."""
+    import matplotlib.pyplot as plt
+
+    output_folder = Path(output_folder)
+    figures = output_folder / "figures"
+    figures.mkdir(parents=True, exist_ok=False)
+    selected_runs = [run for run in evidence_runs if condition_key(run) in selected_condition_keys]
+    condition_rows = aggregate_validation_conditions(selected_runs)
+    per_class_seed_rows, per_class_rows = per_class_validation_summary(selected_runs)
+    headline_runs = [run for run in selected_runs if condition_key(run) == headline_key]
+    if len(headline_runs) != 3:
+        raise ValueError("Headline condition must contain exactly three seeds.")
+    class_names = headline_runs[0]["canonical_class_names"]
+    if any(run["canonical_class_names"] != class_names for run in evidence_runs):
+        raise ValueError("Canonical class names differ across evidence runs.")
+
+    run_rows = []
+    for run in sorted(selected_runs, key=lambda item: (condition_key(item), item["config"]["seed"])):
+        config = run["config"]
+        run_rows.append({
+            "archive_name": run["archive_name"],
+            "archive_sha256": run["archive_sha256"],
+            "condition_id": config["condition_id"],
+            "mode": config["mode"],
+            "training_fraction": "1pct" if config["use_fixed_1pct_subset"] else "100pct",
+            "augmentation_policy": config["augmentation_policy"],
+            "learning_rate": config["learning_rate"],
+            "seed": config["seed"],
+            "accuracy": run["metrics"]["accuracy"],
+            "macro_f1": run["metrics"]["macro_f1"],
+            "macro_ovr_roc_auc": run["metrics"]["macro_ovr_roc_auc"],
+            "best_epoch": run["summary"]["best_epoch"],
+            "git_commit": run["metadata"]["git_commit"],
+            "test_evaluated": False,
+            "test_policy": "locked_not_loaded",
+        })
+    condition_export = []
+    for row in condition_rows:
+        condition_export.append({
+            **{key: value for key, value in row.items() if key != "seeds"},
+            "seeds": ",".join(map(str, row["seeds"])),
+        })
+    per_class_seed_export = [
+        {**row, "condition_key": repr(row["condition_key"])}
+        for row in per_class_seed_rows
+    ]
+    per_class_export = [
+        {**row, "condition_key": repr(row["condition_key"])}
+        for row in per_class_rows
+    ]
+    _write_csv(output_folder / "included_runs.csv", run_rows)
+    _write_csv(output_folder / "condition_summary.csv", condition_export)
+    _write_csv(output_folder / "per_class_seed_metrics.csv", per_class_seed_export)
+    _write_csv(output_folder / "per_class_summary.csv", per_class_export)
+
+    comparison_rows = sorted(
+        condition_rows,
+        key=lambda row: (
+            row["training_fraction"], row["mode"], row["augmentation_policy"]
+        ),
+    )
+    comparison_labels = [
+        f"{row['mode'].replace('_', ' ')}\n{row['training_fraction']} / {row['augmentation_policy']}"
+        for row in comparison_rows
+    ]
+    positions = np.arange(len(comparison_rows))
+    figure, axis = plt.subplots(figsize=(13, 6))
+    axis.bar(
+        positions,
+        [row["macro_f1_mean"] for row in comparison_rows],
+        yerr=[row["macro_f1_sample_sd"] for row in comparison_rows],
+        capsize=4,
+        color=["#2f6f9f" if row["augmentation_policy"] == "none" else "#d97706" for row in comparison_rows],
+    )
+    axis.set(
+        ylim=(0, 1.02),
+        ylabel="Validation macro-F1 (mean ± sample SD)",
+        title="Selected validation conditions across seeds 42, 123, and 2026",
+    )
+    axis.set_xticks(positions, comparison_labels, rotation=35, ha="right")
+    figure.tight_layout()
+    figure.savefig(figures / "selected_conditions_macro_f1.png", dpi=150)
+    plt.close(figure)
+
+    plot_names = display_class_names(class_names)
+    pooled_counts = sum(
+        derive_validation_analysis(run)["confusion_counts"] for run in headline_runs
+    )
+    row_totals = pooled_counts.sum(axis=1, keepdims=True)
+    pooled_normalized = np.divide(
+        pooled_counts,
+        row_totals,
+        out=np.zeros_like(pooled_counts, dtype=float),
+        where=row_totals != 0,
+    )
+    for matrix, title, filename, fmt in [
+        (pooled_counts, "Headline validation confusion matrix (3-seed pooled counts)", "headline_confusion_counts.png", "d"),
+        (pooled_normalized, "Headline validation confusion matrix (3-seed row-normalized)", "headline_confusion_normalized.png", ".2f"),
+    ]:
+        figure, axis = plt.subplots(figsize=(10, 8))
+        image = axis.imshow(matrix, cmap="Blues", vmin=0, vmax=None if fmt == "d" else 1)
+        axis.set(
+            xticks=range(len(class_names)), yticks=range(len(class_names)),
+            xticklabels=plot_names, yticklabels=plot_names,
+            xlabel="Predicted class", ylabel="True class", title=title,
+        )
+        plt.setp(axis.get_xticklabels(), rotation=45, ha="right")
+        threshold = float(matrix.max()) / 2 if matrix.size else 0
+        for row_index in range(len(class_names)):
+            for column_index in range(len(class_names)):
+                axis.text(
+                    column_index, row_index, format(matrix[row_index, column_index], fmt),
+                    ha="center", va="center",
+                    color="white" if matrix[row_index, column_index] > threshold else "black",
+                    fontsize=8,
+                )
+        figure.colorbar(image, ax=axis)
+        figure.tight_layout()
+        figure.savefig(figures / filename, dpi=150)
+        plt.close(figure)
+
+    headline_class_rows = [row for row in per_class_rows if row["condition_key"] == headline_key]
+    positions = np.arange(len(class_names))
+    width = 0.25
+    figure, axis = plt.subplots(figsize=(13, 6))
+    for offset, metric, label in [(-width, "precision", "Precision"), (0, "recall", "Recall"), (width, "f1", "F1")]:
+        axis.bar(
+            positions + offset,
+            [row[f"{metric}_mean"] for row in headline_class_rows],
+            width,
+            yerr=[row[f"{metric}_sample_sd"] for row in headline_class_rows],
+            capsize=3,
+            label=label,
+        )
+    axis.set(ylim=(0, 1.02), ylabel="Validation score (mean ± sample SD)", title="Headline per-class validation metrics across three seeds")
+    axis.set_xticks(positions, plot_names, rotation=45, ha="right")
+    axis.legend()
+    figure.tight_layout()
+    figure.savefig(figures / "headline_per_class_metrics.png", dpi=150)
+    plt.close(figure)
+
+    confidence_correct = []
+    confidence_errors = []
+    error_rows = []
+    for run in headline_runs:
+        derived = derive_validation_analysis(run)
+        confidence = derived.get("confidence")
+        if confidence is not None:
+            confidence_correct.extend(confidence[derived["correct_mask"]].tolist())
+            confidence_errors.extend(confidence[~derived["correct_mask"]].tolist())
+            mistake_indexes = np.flatnonzero(~derived["correct_mask"])
+            for index in mistake_indexes:
+                error_rows.append({
+                    "seed": run["config"]["seed"],
+                    "sample_position": int(run["sample_positions"][index]),
+                    "true_class_index": int(run["labels"][index]),
+                    "true_class_name": class_names[int(run["labels"][index])],
+                    "predicted_class_index": int(run["predictions"][index]),
+                    "predicted_class_name": class_names[int(run["predictions"][index])],
+                    "predicted_confidence": float(derived["confidence"][index]),
+                    "true_class_probability": float(derived["true_class_probability"][index]),
+                    "prediction_margin": float(derived["prediction_margin"][index]),
+                    "predictive_entropy": float(derived["predictive_entropy"][index]),
+                })
+    if error_rows:
+        error_rows.sort(key=lambda row: (-row["predicted_confidence"], row["seed"], row["sample_position"]))
+        _write_csv(output_folder / "headline_validation_errors.csv", error_rows)
+    if confidence_correct and confidence_errors:
+        figure, axis = plt.subplots(figsize=(8, 5))
+        bins = np.linspace(0, 1, 21)
+        axis.hist(confidence_correct, bins=bins, alpha=0.65, label="Correct", density=True)
+        axis.hist(confidence_errors, bins=bins, alpha=0.65, label="Incorrect", density=True)
+        axis.set(xlabel="Predicted-class probability", ylabel="Density", title="Headline validation confidence across three seeds")
+        axis.legend()
+        figure.tight_layout()
+        figure.savefig(figures / "headline_confidence_correct_vs_error.png", dpi=150)
+        plt.close(figure)
+
+    analysis_manifest = {
+        "schema_version": 1,
+        "scope": "validation_only",
+        "test_evaluated": False,
+        "test_policy": "locked_not_loaded",
+        "checkpoint_rule": "neural outputs originate from reloaded best_model.pt selected solely by validation macro-F1",
+        "aggregation": "arithmetic mean and sample standard deviation across seeds 42, 123, and 2026",
+        "confusion_matrix_note": "pooled counts describe three evaluations of the same 1712 validation examples",
+        "source_runs": [
+            {
+                "archive_name": run["archive_name"],
+                "archive_sha256": run["archive_sha256"],
+                "batch_path": run["batch_path"],
+                "batch_sha256": run["batch_sha256"],
+                "condition_id": run["config"]["condition_id"],
+                "git_commit": run["metadata"]["git_commit"],
+            }
+            for run in selected_runs
+        ],
+        "headline_condition_key": repr(headline_key),
+        "canonical_class_names": class_names,
+    }
+    save_json(output_folder / "analysis_manifest.json", analysis_manifest)
+    return create_artifact_zip(output_folder), condition_rows, per_class_rows
 
 
 def create_artifact_zip(output_folder):
