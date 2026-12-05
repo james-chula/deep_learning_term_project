@@ -17,21 +17,21 @@
 \newcommand{\pending}[1]{\textcolor{red!70!black}{\textbf{[PENDING: #1]}}}
 \newcommand{\valonly}{\textbf{validation-only}}
 \title{\vspace{-10mm}\textbf{Blood Cell Classification with ResNet-18}\\[2mm]
-\large Final Report Draft --- Validation Study Complete}
+\large Final Report --- Controlled Validation and Final Test Evaluation}
 \author{Kaung Min Khant (6872011721) \and Padamyar Khin (6872054721)}
 \date{Course 2102666: Fundamentals of Deep Learning and Applications\\
-Route A --- Track 1 (Transfer Learning)\\3 December 2026}
+Route A --- Track 1 (Transfer Learning)\\4 December 2026}
 
 \begin{document}
 \maketitle
 \vspace{-6mm}
 
 \begin{abstract}
-This study evaluates transfer learning for eight-class blood-cell image classification using BloodMNIST and ResNet-18. We compare a majority baseline, an ImageNet frozen linear probe, ImageNet full fine-tuning, and random-initialized training at fixed 1\% and 100\% training-data scales. Each selected neural condition uses three prespecified seeds, independently selected learning rates, and validation macro-F1 for checkpoint selection. Full-data fine-tuning produced the strongest unaugmented validation macro-F1, $0.971710 \pm 0.002340$. The selected training-only flip-and-rotation configuration reached $0.980110 \pm 0.000557$. Per-class analysis identified immature granulocytes as the weakest class, with F1 $0.9535 \pm 0.0012$; most pooled errors involved this class, and some mistakes remained highly confident across seeds. These findings are restricted to the official validation split because the test split remained locked and was not evaluated. Results therefore support controlled model selection and error analysis, not an unbiased test estimate or clinical use. The workflow preserves reproducible configurations, checkpoint provenance, and validation evidence for review and reuse.
+This study evaluates transfer learning for eight-class blood-cell image classification using BloodMNIST and ResNet-18. We compare a majority baseline, an ImageNet frozen linear probe, ImageNet full fine-tuning, and random-initialized training with fixed 1\% and 100\% training sets. Selected neural conditions use three prespecified seeds, independent learning-rate selection, and validation macro-F1 checkpoint selection. Full-data fine-tuning achieved the strongest unaugmented validation macro-F1, $0.971710 \pm 0.002340$. The selected training-only flip-and-rotation configuration reached $0.980110 \pm 0.000557$. Its frozen checkpoints then achieved final-test accuracy $0.975641 \pm 0.001786$, macro-F1 $0.974205 \pm 0.001959$, and macro one-vs-rest ROC-AUC $0.998838 \pm 0.000123$. Validation analysis identified immature granulocytes as the weakest class and found persistent, sometimes highly confident errors. Results support reproducible benchmark comparison, not clinical use: external validation, calibration, robustness assessment, and human-factor evaluation remain necessary. The workflow preserves configurations, dataset identity, checkpoint provenance, and separate validation and test evidence for review and reuse.
 \end{abstract}
 
 \begin{center}
-\fcolorbox{red!60!black}{red!4}{\parbox{0.94\linewidth}{\textbf{Draft status.} All reported performance is from the official validation split. The official test split has not been loaded or evaluated (\texttt{test\_evaluated: false}; \texttt{test\_policy: locked\_not\_loaded}). The required one-time test reading remains pending the frozen final-test decision.}}
+\fcolorbox{blue!60!black}{blue!4}{\parbox{0.94\linewidth}{\textbf{Evidence status.} We used the validation split to choose the settings and checkpoints. After these choices were fixed, we evaluated the three selected models once on all 3,421 test images. The test results are stored separately in \texttt{runs/khin-test-run.zip}.}}
 \end{center}
 
 \section{Problem}
@@ -42,11 +42,11 @@ Transfer learning is a natural approach when labels are scarce: a pretrained con
 \section{Data}
 BloodMNIST is part of MedMNIST v2 and is derived from the microscopic peripheral blood-cell collection of Acevedo et al.~\cite{yang2023medmnist,acevedo2020dataset}. It contains 17,092 RGB images and is distributed under CC BY 4.0, permitting reuse with attribution~\cite{medmnistlicense}. The source collection represents a particular population and laboratory setting; transfer to other populations, microscopes, staining procedures, or image-quality conditions is unknown. Patient identifiers are unavailable, so we cannot independently verify subject overlap across the official splits.
 
-We preserve the official split and load only training and validation data. The official test total is recorded for provenance but remains locked. A versioned, class-stratified 1\% training membership contains 120 images selected with seed 2026. It never falls back to the full training split if missing or inconsistent. Table~\ref{tab:counts} reports counts and prevalence, including the instructor-requested fixed 1\% comparison.
+We preserve the official train, validation, and test partitions. Training and model selection use only the training and validation data. We use the test split once, after fixing the final settings and checkpoints. A fixed, class-stratified 1\% training subset contains 120 images selected with seed 2026. If this subset is missing or incorrect, the workflow stops instead of using the full training set. Table~\ref{tab:counts} reports the training and validation counts and prevalence. The test split contains 3,421 images, but its class distribution was not used to develop the model.
 
 \begin{table}[H]
 \centering
-\caption{BloodMNIST split counts and class prevalence. The official test split contains 3,421 images in total and was not loaded; class-level test counts are intentionally omitted.}
+\caption{BloodMNIST training and validation counts and class prevalence. The official test split contains 3,421 images; class-level test counts were not used for model development and are omitted.}
 \label{tab:counts}
 \small
 \begin{tabularx}{\linewidth}{@{}Yrrr@{}}
@@ -226,15 +226,32 @@ Incorrect, confidence $\geq0.99$ & 11 & --- & 11.6\%\\ \bottomrule
 \label{fig:confidence}
 \end{figure}
 
-\subsection{Single test-set reading}
-The validation-selected headline condition is frozen: full-data ImageNet ResNet-18 fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. However, the Project Lead has not final Stage D. The provider exposes only official training and validation splits, and the analysis manifest records \texttt{test\_evaluated: false}. Consequently, this draft contains no test number. \pending{After the frozen final-test decision, insert exactly one three-seed test reading of the frozen checkpoints, with mean and sample SD, and make no test-driven changes or reruns.}
+\subsection{Final test evaluation}
+Before using the test split, we fixed the final configuration: full-data ImageNet ResNet-18 fine-tuning, proposal augmentation, learning rate 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42, 123, and 2026. We then loaded the best validation checkpoint for each seed and evaluated the three models on all 3,421 test images. This step used inference only; it did not train or change the models. Table~\ref{tab:test} shows each result and the mean with sample SD.
+
+\begin{table}[H]
+\centering
+\caption{Final test results. The last row shows the mean $\pm$ sample SD across the three seeds.}
+\label{tab:test}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+\textbf{Seed} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Macro OvR AUC}\\ \midrule
+42 & 0.977200 & 0.975758 & 0.998973\\
+123 & 0.973692 & 0.972005 & 0.998735\\
+2026 & 0.976030 & 0.974850 & 0.998807\\ \midrule
+\textbf{Mean $\pm$ SD} & $\mathbf{0.975641\pm0.001786}$ & $\mathbf{0.974205\pm0.001959}$ & $\mathbf{0.998838\pm0.000123}$\\ \bottomrule
+\end{tabular}
+\end{table}
+
+The mean test macro-F1 is 0.005905 lower than the validation result for the same configuration. This small drop shows why we report validation and test results separately. The result measures performance on BloodMNIST only and does not show that the model is suitable for clinical use.
 
 \section{Discussion and Limitations}
-The controlled validation evidence supports three bounded conclusions. First, task-specific adaptation matters: fine-tuning clearly exceeds the frozen probe at both data scales. Second, data availability matters for all strategies, with especially high instability for scratch training in the 120-image condition. Third, the selected augmented fine-tuning configuration produces the strongest validation result, although its LR differs from the selected unaugmented arm. The strongest aggregate model is not uniformly perfect: immature-granulocyte errors dominate the remaining failure pattern, and repeated high-confidence mistakes show why aggregate metrics and confidence thresholds are insufficient.
+The results support three main conclusions. First, fine-tuning performs better than the frozen linear probe with both 1\% and 100\% of the training data. Second, every strategy improves with more training data, while scratch training is especially unstable with only 120 images. Third, the selected augmented fine-tuning model gives the best validation result. However, the augmented and unaugmented models use different selected learning rates, so we cannot attribute the full difference to augmentation alone. The error analysis also shows that strong overall results can hide repeated, high-confidence mistakes, especially for immature granulocytes.
 
-Several limitations constrain interpretation. Validation serves multiple roles---LR selection, checkpoint selection, strategy selection, augmentation selection, and current reporting---so it is optimistic relative to an untouched final test. Three seeds provide required spread but cannot characterize all optimization variability. The augmentation contrast couples policy and selected LR. Pooled errors are repeated observations of the same examples. The official low-resolution source limits available morphology, and patient identifiers are unavailable for independent leakage verification. Finally, a curated benchmark cannot establish generalization across laboratories, populations, devices, staining, preparation, or disease contexts.
+There are several limitations. We used validation data for learning-rate, checkpoint, strategy, and augmentation selection, so the validation results are expected to be optimistic. The separate test result gives a fairer final estimate, but it still comes from one benchmark dataset. Three seeds show some training variation but cannot cover every possible run. The source images are only $28\times28$, and resizing cannot recover missing detail. We also do not have patient identifiers to check subject overlap independently.
 
-The report will remain explicitly validation-only until the final reading is completed. Even after a test reading, the evidence would support benchmark performance rather than clinical validity. External validation, calibration analysis, robustness testing, and human-factor evaluation would be required before considering any practical medical setting.
+Most importantly, BloodMNIST does not represent every laboratory, population, microscope, stain, or preparation method. The final test result therefore shows benchmark performance, not clinical validity. The model would need external testing, calibration, robustness checks, and user studies before any practical medical use.
 
 \section{Responsible Use and AI-Tool Declaration}
 BloodMNIST is used for attributed educational research under CC BY 4.0~\cite{medmnistlicense}. People could be affected if a benchmark classifier were mistaken for a diagnostic tool, especially when morphologically related classes are confused with high confidence. The model must not be used for diagnosis, treatment, triage, autonomous review, or any patient-care decision. Demonstrations must identify outputs as model predictions on a curated benchmark and must not imply clinical approval.
@@ -278,7 +295,7 @@ PyTorch Contributors, ``TorchVision: Datasets, transforms and models specific to
 \begin{tabularx}{\linewidth}{@{}L{.30\linewidth}Y@{}}
 \toprule
 \textbf{Setting} & \textbf{Value}\\ \midrule
-Dataset & Official BloodMNIST 28px archive; official train and validation only\\
+Dataset & Official BloodMNIST 28px archive; train/validation for development and one final test evaluation\\
 Training scales & Fixed 120-image 1\% membership; all 11,959 official training images\\
 Validation & All 1,712 official validation images, deterministic order, no random augmentation\\
 Input transform & One resize to $224\times224$, tensor conversion, ImageNet normalization\\
@@ -289,7 +306,7 @@ Weight decay & 0.0001\\
 Seeds & 42, 123, 2026 for selected conditions; seed 2026 for LR selection\\
 Checkpoint rule & Highest validation macro-F1 per seed; report reloaded \texttt{best\_model.pt}\\
 Compute & Google Colab NVIDIA Tesla T4 for reviewed neural evidence\\
-Test policy & Locked and not loaded pending the final Stage D reading\\ \bottomrule
+Test policy & One final inference run using three fixed checkpoints on all 3,421 test images\\ \bottomrule
 \end{tabularx}
 \end{table}
 
@@ -323,8 +340,8 @@ Proposal & Resize; random horizontal and vertical flips; random rotation up to $
 \end{table}
 
 \subsection{Evidence and reproduction}
-The sole execution interface is \texttt{notebooks/colab\_run.ipynb}. The notebook preserves every completed validation matrix, records source commits in run evidence, and has no active training configurations after validation completion. Derived report evidence is in \texttt{runs/validation-analysis.zip}; its SHA-256 is \texttt{be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd}. The package contains the included-run table, seven-condition summary, seed-level and aggregate per-class tables, headline error records, source archive hashes, and the figures used here. The analysis manifest explicitly records validation-only scope and the locked-test policy.
+The sole execution interface is \texttt{notebooks/colab\_run.ipynb}. The notebook preserves every completed validation matrix, records source commits in run evidence, and has no active training configurations after validation completion. Derived validation evidence is in \texttt{runs/validation-analysis.zip}; its SHA-256 is \texttt{be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd}. The package contains the included-run table, seven-condition summary, seed-level and aggregate per-class tables, headline error records, source archive hashes, and the figures used here. Its manifest retains validation-only scope and \texttt{test\_evaluated: false}.
 
-\pending{Before submission, add the final README reproduction instruction, headline-weight location or download link, final test evidence when run, and final source commit.}
+The final-test evidence is in \texttt{runs/khin-test-run.zip}; its SHA-256 is \texttt{d580469876aa3af5}\allowbreak\texttt{2b83a729b3295a93}\allowbreak\texttt{3b24951dd1069659}\allowbreak\texttt{b24878550699ef08}. It contains the test metrics, predictions, probabilities, dataset identity, and checkpoint details. The test run used source commit \texttt{5e0369ed7e3a3062b601434f2b72243c054dc5a8}. The original run archives retain the three selected \texttt{best\_model.pt} checkpoints, and \texttt{docs/final\_test\_config.json} records their checksums. Reproduction instructions are in the repository README and final-test plan.
 
 \end{document}

@@ -1,8 +1,8 @@
-# BloodMNIST validation-only ResNet-18 project
+# BloodMNIST ResNet-18 controlled study
 
 ## Current status
 
-This repository contains one validation-only workflow for four conditions:
+This repository contains one controlled training and validation workflow for four conditions:
 
 - `majority`: predicts the class most frequent in the selected official training data;
 - `linear_probe`: ImageNet-pretrained ResNet-18 with only its final layer trainable;
@@ -11,18 +11,18 @@ This repository contains one validation-only workflow for four conditions:
 
 The approved progress report is `reports/progress/PROGRESS_REPORT.pdf`; its maintained source is `reports/progress/PROGRESS_REPORT.tex`, but it is now a historical single-seed milestone. The controlled validation study is complete: `docs/EXPERIMENT_STAGE_HANDOFF.md` records the three-seed strategy and augmentation results, while `docs/FINAL_TEST_PLAN.md` freezes the validation-selected headline condition.
 
-The test split remains locked and not yet run. The active provider constructs only official `train` and `val` datasets; no execution interface, configuration, or mode can request test data. Do not present validation findings as final test performance.
+The controlled validation study and isolated Stage D final test are complete. Ordinary training and model-selection APIs remain train/validation-only. Stage D evaluated the three frozen validation-selected checkpoints once on all 3,421 official test images and saved separate evidence in `runs/khin-test-run.zip`. Validation findings and final-test findings remain explicitly distinguished.
 
 ## Layout and public interfaces
 
 ```text
 config.py            one plain configuration dictionary and mode/data-fraction selection
-data.py              train/validation transforms, loaders, and safety checks
+data.py              train/validation loaders and isolated final-test loader
 model.py             majority procedure and pretrained ResNet-18 modes
-train.py             direct train and validation loops
+train.py             direct training, validation, and frozen-model evaluation loops
 run_experiment.py    shared metrics, training orchestration, diagnostics, and evidence APIs
 src/bloodmnist_baselines/data.py
-                      audited official train/validation provider; no test API
+                      audited train/validation provider and isolated Stage D test constructor
 notebooks/colab_run.ipynb
                       interactive Colab experiment composer and batch interface
 artifacts/data_audit/audit_manifest.json
@@ -44,28 +44,29 @@ The required comparison uses the same official validation split, metric, seed po
 | 1% | `use_fixed_1pct_subset=True` | Versioned fixed manifest; 120 examples; seed 2026 | Full official validation set; macro-F1 for neural checkpoint selection |
 | 100% | `use_fixed_1pct_subset=False` | All 11,959 official training examples | Same full official validation set; macro-F1 for neural checkpoint selection |
 
-Do not replace the fixed 1% membership with a newly sampled subset. A planned condition is not complete until its Colab evidence is saved. Any later multi-seed aggregation or final test evaluation requires an explicitly approved protocol; final test evaluation is outside this workflow.
+Do not replace the fixed 1% membership with a newly sampled subset. A planned condition is not complete until its Colab evidence is saved. The final-test configuration and exact checkpoint/archive digests are recorded in `docs/final_test_config.json`; Stage D does not provide a general test option or alter validation artifacts.
 
 ## Colab experiment-composer workflow
 
 1. Ensure the latest intended project changes are available on the repository's default branch.
 2. Open `notebooks/colab_run.ipynb` in Google Colab. Keep `USE_GPU=True` for reviewed T4 evidence; `False` is available for CPU pilot/debug runs and is recorded in provenance.
 3. The setup stage removes any stale `/content/project` checkout, clones the latest default-branch version, records the resolved source commit, installs `requirements-colab.txt`, and sets `MEDMNIST_DATA_ROOT=/content/medmnist`. Dataset files therefore remain outside the checkout.
-4. Maintain identified runs in stage-specific lists. The notebook preserves the completed Stage A, Stage B, Stage C selection, and Stage C confirmation matrices. Validation is complete, so `ACTIVE_RUN_CONFIGS` is intentionally empty. The final-test path remains absent and blocked by `docs/FINAL_TEST_PLAN.md` until the frozen final-test decision.
-5. For completed validation analysis, upload `validation-analysis-evidence.zip` in the notebook's validation-evidence section. This compact bundle contains the required JSON/NPZ evidence for all 37 runs and original-archive hashes, but omits checkpoints and already-derived run figures. The notebook reproduces the seven selected three-seed aggregates and exports a separate analysis ZIP with tables, figures, hashes, and a validation-only manifest.
-6. Retain the original source evidence and the exported analysis ZIP. The analysis never modifies original run evidence, retrains a model, or loads the test split.
+4. Maintain identified runs in stage-specific lists. The notebook preserves the completed Stage A, Stage B, Stage C selection, and Stage C confirmation matrices. Validation is complete, so `ACTIVE_RUN_CONFIGS` is intentionally empty.
+5. For completed validation analysis, place `validation-analysis-evidence.zip` in `/content` or upload it in the notebook's validation-evidence section. The notebook reproduces the seven selected three-seed aggregates and exports a separate analysis ZIP with tables, figures, hashes, and a validation-only manifest.
+6. Stage D is already complete and must not be rerun. Its reviewed output is `runs/khin-test-run.zip`; the three frozen source run ZIPs retain the original validation-selected checkpoints.
+7. Retain the original source evidence, validation-analysis package, and Stage D ZIP. Validation artifacts remain unchanged with `test_evaluated: false`; only the separate Stage D evidence records final-test evaluation.
 
 The notebook is intentionally a composer rather than a minimal launcher: it owns interactive sequencing, batch policy, evidence import, presentation, status reporting, and downloads while reusing repository modules for safety-critical computation. Reviewed GPU evidence requires and records an NVIDIA T4; artifact-only analysis does not require retraining.
 
 ## Safety and data contract
 
 - Execution input is the official 28×28 BloodMNIST archive. Its required MD5 is `7053d0359d879ad8a5505303e11de1dc`; the audited local SHA-256 is recorded in `artifacts/data_audit/audit_manifest.json`.
-- Official provider split sizes are 11,959 train / 1,712 validation / 3,421 locked test. The test count is provenance only: test data are never loaded by the active workflow.
+- Official split sizes are 11,959 train / 1,712 validation / 3,421 test. Ordinary workflows expose only train and validation; the isolated completed Stage D path constructed test once for frozen-checkpoint inference.
 - Official 28×28 images are resized exactly once to 224×224 in `data.py` transforms. A separately distributed 224px archive checksum is reference-only, not the active execution-input checksum.
 - The fixed 1% setting resolves the subset path from the audit manifest (currently splits/bloodmnist_train_1pct_seed2026.npz); a missing or invalid declaration/file fails rather than silently using full training data. config.py does not duplicate this path.
 - The fixed manifest applies only to training; validation always uses the full official validation split.
 - `best_model.pt` for neural modes is selected only by validation macro-F1. Validation does not update weights.
-- No final test evaluation can occur in this workflow because no test dataset is loaded. Do not use validation results to claim final test performance.
+- Stage D performed inference only on the three existing `best_model.pt` checkpoints. It did not train, retune, replace checkpoints, or select a model using test results.
 
 ## Evidence per Colab run
 
@@ -81,4 +82,8 @@ Every run writes `outputs/.../` with:
 
 Diagnostic plots use concise display aliases where needed, while canonical audited class names remain preserved in the saved validation outputs. Labels, predictions, and probabilities are the source arrays used later to derive confusion matrices, metrics, ROC/calibration/confidence/error analysis, rankings, and alternative plots. Validation images are not duplicated in every run archive: deterministic sample positions, the audited dataset, and the fixed validation transform reconstruct them.
 
-A result is reportable only when these files are traceable to the recorded source commit, the saved configuration, the T4 run, and the audited data/subset contract.
+A result is reportable only when these files are traceable to the recorded source commit, saved configuration, reviewed compute run, and audited data/subset contract.
+
+## Final Stage D evidence
+
+The reviewed final-test archive is `runs/khin-test-run.zip` (SHA-256 `d580469876aa3af52b83a729b3295a933b24951dd1069659b24878550699ef08`). It contains `stage_d_results.json` and `test_outputs.npz`. The evidence records source commit `5e0369ed7e3a3062b601434f2b72243c054dc5a8`, official dataset hashes, all three checkpoint/archive hashes, per-seed metrics, aggregate mean and sample SD, and explicit `training_performed: false` and `checkpoint_selection_performed: false` flags.

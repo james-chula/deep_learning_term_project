@@ -1,12 +1,12 @@
 # Project state
 
-**Last updated:** 3 December 2026
+**Last updated:** 4 December 2026
 **Project:** BloodMNIST Deep Learning Term Project
-**Execution status:** The controlled validation study and artifact-driven analysis are complete. The frozen validation headline is 100%-data ImageNet ResNet-18 fine-tuning with proposal augmentation, LR 0.001, weight decay 0.0001, 20 epochs, batch size 64, and seeds 42/123/2026. The isolated Stage D notebook path is ready, but no test data have yet been constructed or evaluated.
+**Execution status:** The controlled validation study, artifact-driven analysis, and final Stage D evaluation are complete. The frozen headline is 100%-data ImageNet ResNet-18 fine-tuning with proposal augmentation, LR 0.001, weight decay 0.0001, 20 epochs, batch size 64, and seeds 42/123/2026. Its final-test accuracy is 0.975641 ± 0.001786, macro-F1 is 0.974205 ± 0.001959, and macro OvR ROC-AUC is 0.998838 ± 0.000123.
 
 ## Current approved implementation
 
-A single validation-only procedural workflow supports:
+A single procedural training and validation workflow supports:
 
 - `majority` baseline;
 - `linear_probe` (ImageNet-pretrained ResNet-18, frozen backbone, trainable final layer);
@@ -31,12 +31,12 @@ been an experiment and awaits Lead Git review.
 
 ## Safety contract
 
-- Provider constructs official training and validation splits only; test data have no active loading path.
+- Ordinary training and model-selection workflows construct only official training and validation splits; the isolated completed Stage D path constructed the official test split for frozen-checkpoint inference.
 - Official 28×28 images are resized once to 224×224 in active transforms.
 - Fixed 1% membership is `splits/bloodmnist_train_1pct_seed2026.npz`, seed 2026; it is train-only and failures do not fall back to full training.
-- Validation does not update weights.
+- Validation and Stage D inference do not update weights.
 - Neural checkpoints are selected by validation macro-F1 only.
-- Run evidence records `test_evaluated: false`.
+- Validation run evidence retains `test_evaluated: false`; separate Stage D evidence records `test_evaluated: true`, `training_performed: false`, and `checkpoint_selection_performed: false`.
 
 ## Git / Colab status
 
@@ -179,6 +179,10 @@ The received `runs/validation-analysis.zip` passed integrity and locked-test che
 
 ## 3 December 2026 — Stage D final test prepared
 
-The The project is ready for one final test evaluation under final Stage D plan while keeping all headline settings frozen. `docs/final_test_config.json` pins the exact three original Stage C archives, their SHA-256 digests, each `best_model.pt` digest, selected epoch, validation macro-F1, source commit, and official dataset identity. Existing validation evidence remains immutable with `test_evaluated: false` and `test_policy: locked_not_loaded`.
+The project prepared one final test evaluation under the Stage D plan while keeping all headline settings frozen. `docs/final_test_config.json` pins the exact three original Stage C archives, their SHA-256 digests, each `best_model.pt` digest, selected epoch, validation macro-F1, source commit, and official dataset identity. Existing validation evidence remains immutable with `test_evaluated: false` and `test_policy: locked_not_loaded`.
 
-The repository policy permits the frozen final test, and the sole Colab notebook now contains an isolated final-test section. It requires the exact three frozen source ZIPs, strictly loads their existing validation-selected checkpoints, evaluates the models together in one deterministic official test-loader traversal, and writes separate Stage D evidence. No test dataset has yet been constructed or evaluated.
+The repository policy permits the frozen final test, and the sole Colab notebook contains an isolated final-test section. It requires the exact three frozen source ZIPs, strictly loads their existing validation-selected checkpoints, evaluates the models together in one deterministic official test-loader traversal, and writes separate Stage D evidence.
+
+## 4 December 2026 — Stage D final test completed
+
+`runs/khin-test-run.zip` passed structure, dataset-identity, checkpoint-provenance, array-shape, probability, prediction, metric, and aggregate-statistic checks. The archive SHA-256 is `d580469876aa3af52b83a729b3295a933b24951dd1069659b24878550699ef08`; evidence records evaluation source commit `5e0369ed7e3a3062b601434f2b72243c054dc5a8`. Per-seed test macro-F1 is 0.975758 (seed 42), 0.972005 (seed 123), and 0.974850 (seed 2026), giving 0.974205 ± 0.001959. Stage D records `training_performed: false` and `checkpoint_selection_performed: false`; no test-driven changes or reruns are planned.

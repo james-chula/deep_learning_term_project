@@ -4,9 +4,11 @@
 **Analysis package:** `runs/validation-analysis.zip`  
 **Analysis package SHA-256:** `be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd`  
 **Scope:** official BloodMNIST validation split only  
-**Test status:** `test_evaluated: false`; `test_policy: locked_not_loaded`
+**Validation-evidence test status:** `test_evaluated: false`; `test_policy: locked_not_loaded`
 
-> **Required reporting qualifier.** Every result in this document is a model-selection result on the official 1,712-image validation split. The official test split was not loaded or evaluated. These findings are not an unbiased estimate of final test or real-world performance.
+**Separate final-test evidence:** `runs/khin-test-run.zip`
+
+> **Required reporting qualifier.** Sections 1--9 below describe model-selection results on the official 1,712-image validation split. Those immutable validation artifacts did not load the test split. The separately reviewed Stage D evidence is summarized in Section 10 and must not be conflated with validation analysis or real-world clinical performance.
 
 ## 1. Study questions
 
@@ -161,7 +163,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 
 ## 8. Limitations and responsible interpretation
 
-1. **No final test estimate.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and reporting. The official test split remained locked and unloaded. The course requirement for a single final test reading is still pending the frozen final-test decision.
+1. **Validation selection versus final test.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and detailed error analysis. A separate one-time Stage D reading now provides final-test metrics for the frozen headline checkpoints, but it does not remove benchmark-specific or deployment limitations.
 2. **Repeated validation observations.** Seed-pooled counts reuse the same 1,712 examples and are not independent observations.
 3. **Small seed sample.** Means and sample SDs use three prespecified seeds; they do not characterize all training randomness.
 4. **Augmentation and LR are coupled.** The two augmentation arms use separately selected LRs, so their difference is not an isolated augmentation effect.
@@ -183,7 +185,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 
 ### Unsupported or prohibited claims
 
-- Do not call validation metrics “test accuracy,” “final generalization performance,” or “clinical accuracy.”
+- Do not call validation metrics “test accuracy,” and do not call the separate benchmark test metrics “clinical accuracy” or universal generalization performance.
 - Do not state that augmentation alone caused a 0.840-point improvement.
 - Do not treat 5,136 pooled predictions as independent samples.
 - Do not infer annotation errors or biological causes from the saved outputs alone.
@@ -193,13 +195,26 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 ## 10. Presentation-ready messages
 
 1. **Question:** Can ImageNet transfer improve eight-class blood-cell classification, especially with only 1% of training data?
-2. **Data:** BloodMNIST provides official train/validation/test splits; this study uses train and validation only, with test locked.
+2. **Data:** BloodMNIST provides official train/validation/test splits; development used train and validation, followed by one separate frozen-checkpoint test evaluation.
 3. **Design:** Compare frozen probe, full fine-tuning, and scratch at fixed 1% and 100% data under a common ResNet-18 budget.
 4. **Main result:** Fine-tuning leads at both scales; more training data produces large gains for every strategy.
 5. **Augmentation:** The selected proposal-policy configuration has the highest validation mean, with the caveat that each arm selected its own LR.
 6. **Error lesson:** Remaining errors cluster around immature granulocytes and can be highly confident and stable across seeds.
 7. **Responsible use:** This is a benchmark study and classroom demonstration, not a diagnostic system.
-8. **Open item:** The one-time final test reading remains pending the frozen final-test decision.
+8. **Final test:** Frozen checkpoints achieved test macro-F1 $0.974205 \pm 0.001959$ across the three prespecified seeds.
+
+## 10. Final Stage D test evidence
+
+The frozen headline checkpoints were evaluated once on all 3,421 official BloodMNIST test examples. Stage D performed inference only and records `training_performed: false` and `checkpoint_selection_performed: false`.
+
+| Seed | Accuracy | Macro-F1 | Macro OvR ROC-AUC |
+|---:|---:|---:|---:|
+| 42 | 0.977200 | 0.975758 | 0.998973 |
+| 123 | 0.973692 | 0.972005 | 0.998735 |
+| 2026 | 0.976030 | 0.974850 | 0.998807 |
+| **Mean ± sample SD** | **0.975641 ± 0.001786** | **0.974205 ± 0.001959** | **0.998838 ± 0.000123** |
+
+The reviewed archive is `runs/khin-test-run.zip`, SHA-256 `d580469876aa3af52b83a729b3295a933b24951dd1069659b24878550699ef08`. It records source commit `5e0369ed7e3a3062b601434f2b72243c054dc5a8`, the official dataset hashes, and all three frozen checkpoint/archive hashes.
 
 ## 11. Evidence map
 
@@ -216,11 +231,11 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 | Per-class figure | `runs/validation-analysis/figures/headline_per_class_metrics.png` |
 | Confidence figure | `runs/validation-analysis/figures/headline_confidence_correct_vs_error.png` |
 | Frozen protocol and LR decisions | `docs/FINAL_EXPERIMENT_PROTOCOL.md`, `docs/EXPERIMENT_STAGE_HANDOFF.md` |
-| Test gate and frozen headline | `docs/FINAL_TEST_PLAN.md` |
+| Frozen final-test plan and checkpoint digests | `docs/FINAL_TEST_PLAN.md`, `docs/final_test_config.json` |
+| Final-test metrics, outputs, and provenance | `runs/khin-test-run.zip` |
 
 ## 12. Open items before submission
 
-- Obtain and record the frozen final-test decision before any Stage D test access; otherwise retain the validation-only limitation in the final submission.
 - Add one contribution paragraph per member in that member's own words.
 - Finalize the responsible-use and AI-tool declaration with every tool and purpose.
 - Prepare a five-minute live demonstration using a permitted non-test input and a two-minute backup recording.
