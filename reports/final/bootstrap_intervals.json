@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "scope": "posthoc_saved_prediction_bootstrap",
+  "method": {
+    "name": "paired image-level percentile bootstrap",
+    "confidence_level": 0.95,
+    "replicates": 10000,
+    "bootstrap_seed_test": 20261205,
+    "bootstrap_seed_validation": 20261206,
+    "pairing": "the same resampled image positions are used for all three seed models within each replicate",
+    "estimand": "arithmetic mean of the three seed-specific metric values",
+    "interpretation": "evaluation-sample uncertainty conditional on the three saved models",
+    "not_estimated": "full training-seed uncertainty",
+    "quantile_method": "NumPy linear percentile at equal-tailed bounds"
+  },
+  "source_evidence": {
+    "test_archive": {
+      "path": "runs/khin-test-run.zip",
+      "sha256": "d580469876aa3af52b83a729b3295a933b24951dd1069659b24878550699ef08"
+    },
+    "validation_archives": [
+      {
+        "seed": 42,
+        "path": "runs/stage-c-confirm-runs/20261203T041946Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed42_finetune.zip",
+        "sha256": "e17226fe5236414ae9d7793a30deaaedcfaadb92f6886eaf7a09d18505eef3a9"
+      },
+      {
+        "seed": 123,
+        "path": "runs/stage-c-confirm-runs/20261203T043525Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed123_finetune.zip",
+        "sha256": "bcd114c68eadd224a55deec29a8fcd22eee527bacddee3454557f6778e2b93c8"
+      },
+      {
+        "seed": 2026,
+        "path": "runs/stage-c-runs/20261203T034210Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed2026_finetune.zip",
+        "sha256": "023f705ec878633f3abaf4dfb3d78742d5753b093c168567b5d54edfd4e23728"
+      }
+    ],
+    "audit_manifest": {
+      "path": "artifacts/data_audit/audit_manifest.json",
+      "sha256": "a3c2898bfbd24e3c1867724cd8ad52cfdd8f7768771b18cc345ea4f11389d76f"
+    },
+    "final_test_config": {
+      "path": "docs/final_test_config.json",
+      "sha256": "94367a180800db9be0b9231be468f8715e4d9d21be1036ee82adeed89de2f36e"
+    }
+  },
+  "test_macro_f1": {
+    "seed_values": {
+      "42": 0.9757584926013751,
+      "123": 0.9720046308965667,
+      "2026": 0.9748504348580913
+    },
+    "mean": 0.974204519452011,
+    "sample_sd": 0.0019585133286668267,
+    "seed_count": 3,
+    "metric": "macro_f1",
+    "split": "test",
+    "image_count": 3421,
+    "bootstrap_mean": 0.9741470480848413,
+    "confidence_interval": {
+      "lower": 0.9694803073993985,
+      "upper": 0.9786896428795119
+    }
+  },
+  "lowest_validation_recall": {
+    "seed_values": {
+      "42": 0.9448275862068966,
+      "123": 0.9344827586206896,
+      "2026": 0.9482758620689655
+    },
+    "mean": 0.9425287356321839,
+    "sample_sd": 0.007178158618848748,
+    "seed_count": 3,
+    "metric": "recall",
+    "split": "validation",
+    "class_index": 3,
+    "support": 290,
+    "bootstrap_mean": 0.9425545977011494,
+    "confidence_interval": {
+      "lower": 0.9183908045977011,
+      "upper": 0.9643678160919541
+    },
+    "canonical_class_name": "immature granulocytes (myelocytes, metamyelocytes and promyelocytes)"
+  },
+  "validation_per_class_recall": [
+    {
+      "seed_values": {
+        "42": 0.9754098360655737,
+        "123": 0.9754098360655737,
+        "2026": 0.9672131147540983
+      },
+      "mean": 0.9726775956284154,
+      "sample_sd": 0.004732379255652675,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 0,
+      "support": 122,
+      "bootstrap_mean": 0.9726745901639344,
+      "confidence_interval": {
+        "lower": 0.948087431693989,
+        "upper": 0.9918032786885247
+      },
+      "canonical_class_name": "basophil"
+    },
+    {
+      "seed_values": {
+        "42": 0.9967948717948718,
+        "123": 1.0,
+        "2026": 0.9967948717948718
+      },
+      "mean": 0.9978632478632479,
+      "sample_sd": 0.0018504816320180247,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 1,
+      "support": 312,
+      "bootstrap_mean": 0.997850641025641,
+      "confidence_interval": {
+        "lower": 0.9935897435897436,
+        "upper": 1.0
+      },
+      "canonical_class_name": "eosinophil"
+    },
+    {
+      "seed_values": {
+        "42": 0.9806451612903225,
+        "123": 0.9935483870967742,
+        "2026": 0.9935483870967742
+      },
+      "mean": 0.989247311827957,
+      "sample_sd": 0.007449680892769384,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 2,
+      "support": 155,
+      "bootstrap_mean": 0.9892303225806452,
+      "confidence_interval": {
+        "lower": 0.9720430107526882,
+        "upper": 1.0
+      },
+      "canonical_class_name": "erythroblast"
+    },
+    {
+      "seed_values": {
+        "42": 0.9448275862068966,
+        "123": 0.9344827586206896,
+        "2026": 0.9482758620689655
+      },
+      "mean": 0.9425287356321839,
+      "sample_sd": 0.007178158618848748,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 3,
+      "support": 290,
+      "bootstrap_mean": 0.9425545977011494,
+      "confidence_interval": {
+        "lower": 0.9183908045977011,
+        "upper": 0.9643678160919541
+      },
+      "canonical_class_name": "immature granulocytes (myelocytes, metamyelocytes and promyelocytes)"
+    },
+    {
+      "seed_values": {
+        "42": 0.9672131147540983,
+        "123": 0.9836065573770492,
+        "2026": 0.9836065573770492
+      },
+      "mean": 0.9781420765027322,
+      "sample_sd": 0.00946475851130535,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 4,
+      "support": 122,
+      "bootstrap_mean": 0.9781710382513662,
+      "confidence_interval": {
+        "lower": 0.9508196721311476,
+        "upper": 0.9972677595628415
+      },
+      "canonical_class_name": "lymphocyte"
+    },
+    {
+      "seed_values": {
+        "42": 0.9790209790209791,
+        "123": 0.986013986013986,
+        "2026": 0.965034965034965
+      },
+      "mean": 0.9766899766899767,
+      "sample_sd": 0.010681994626936728,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 5,
+      "support": 143,
+      "bootstrap_mean": 0.9766939393939394,
+      "confidence_interval": {
+        "lower": 0.9533799533799533,
+        "upper": 0.9930652680652672
+      },
+      "canonical_class_name": "monocyte"
+    },
+    {
+      "seed_values": {
+        "42": 0.990990990990991,
+        "123": 0.987987987987988,
+        "2026": 0.990990990990991
+      },
+      "mean": 0.98998998998999,
+      "sample_sd": 0.0017337845921609994,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 6,
+      "support": 333,
+      "bootstrap_mean": 0.9899692692692693,
+      "confidence_interval": {
+        "lower": 0.9779779779779779,
+        "upper": 0.998998998998999
+      },
+      "canonical_class_name": "neutrophil"
+    },
+    {
+      "seed_values": {
+        "42": 1.0,
+        "123": 1.0,
+        "2026": 1.0
+      },
+      "mean": 1.0,
+      "sample_sd": 0.0,
+      "seed_count": 3,
+      "metric": "recall",
+      "split": "validation",
+      "class_index": 7,
+      "support": 235,
+      "bootstrap_mean": 1.0,
+      "confidence_interval": {
+        "lower": 1.0,
+        "upper": 1.0
+      },
+      "canonical_class_name": "platelet"
+    }
+  ],
+  "safety": {
+    "training_performed": false,
+    "inference_performed": false,
+    "checkpoint_selection_performed": false,
+    "source_evidence_modified": false
+  }
+}

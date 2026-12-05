@@ -30,10 +30,6 @@ Route A --- Track 1 (Transfer Learning)\\4 December 2026}
 This study evaluates transfer learning for eight-class blood-cell image classification using BloodMNIST and ResNet-18. We compare a majority baseline, an ImageNet frozen linear probe, ImageNet full fine-tuning, and random-initialized training with fixed 1\% and 100\% training sets. Selected neural conditions use three prespecified seeds, independent learning-rate selection, and validation macro-F1 checkpoint selection. Full-data fine-tuning achieved the strongest unaugmented validation macro-F1, $0.971710 \pm 0.002340$. The selected training-only flip-and-rotation configuration reached $0.980110 \pm 0.000557$. Its frozen checkpoints then achieved final-test accuracy $0.975641 \pm 0.001786$, macro-F1 $0.974205 \pm 0.001959$, and macro one-vs-rest ROC-AUC $0.998838 \pm 0.000123$. Validation analysis identified immature granulocytes as the weakest class and found persistent, sometimes highly confident errors. Results support reproducible benchmark comparison, not clinical use: external validation, calibration, robustness assessment, and human-factor evaluation remain necessary. The workflow preserves configurations, dataset identity, checkpoint provenance, and separate validation and test evidence for review and reuse.
 \end{abstract}
 
-\begin{center}
-\fcolorbox{blue!60!black}{blue!4}{\parbox{0.94\linewidth}{\textbf{Evidence status.} We used the validation split to choose the settings and checkpoints. After these choices were fixed, we evaluated the three selected models once on all 3,421 test images. The test results are stored separately in \texttt{runs/khin-test-run.zip}.}}
-\end{center}
-
 \section{Problem}
 We classify a color microscope image of one isolated blood cell into one of eight BloodMNIST categories: basophil, eosinophil, erythroblast, immature granulocytes, lymphocyte, monocyte, neutrophil, or platelet. The study asks whether ImageNet features transfer to this domain, how transfer compares with random initialization, and how those relationships change when labelled training data are severely limited. The intended audience is researchers and students studying transfer learning, not clinicians making patient-care decisions. A wrong prediction can hide a class-specific weakness behind high aggregate accuracy; in a clinical setting, confusion among morphologically related cells could mislead interpretation. We therefore make macro-F1 the primary metric and inspect per-class precision, recall, F1, confusion, and confidence.
 
@@ -75,7 +71,27 @@ Each image has one mutually exclusive label, so all neural models minimize cross
 \subsection{Selection and evaluation}
 Validation macro-F1 is the primary selection metric because it weights all eight classes equally. We additionally report accuracy, macro one-vs-rest ROC-AUC from class probabilities, and per-class precision, recall, and F1 with support and prevalence. For each strategy and data scale, seed 2026 selects a learning rate from a prespecified three-value grid. The selected setting is then evaluated with seeds 42, 123, and 2026; we report the arithmetic mean and sample standard deviation, never the best seed. Neural metrics and saved predictions come from reloading \texttt{best\_model.pt}, selected solely by validation macro-F1. The final epoch checkpoint is retained separately and does not determine reported results.
 
+For the main test macro-F1 and the lowest per-class validation recall, we also report a paired image-level 95\% bootstrap interval. We resampled image positions with replacement 10,000 times, used the same resampled positions for all three models, recalculated the metric for each model, and averaged the three values in each repetition. The 2.5th and 97.5th percentiles form the interval. This interval describes uncertainty from the finite evaluation images conditional on the three saved models; the separately reported sample SD describes variation across the three training seeds.
+
 The validation study comprises 18 LR-selection runs, 12 additional seed-confirmation runs, five augmentation runs with eligible reuse, and two deterministic majority runs: 35 neural executions and two baseline executions in total. All reviewed neural evidence was produced on an NVIDIA Tesla T4. Every run records configuration, source commit, data identity, compute device, selected epoch, and locked-test status. Appendix~\ref{app:configs} gives the complete grids and selected configurations.
+
+Table~\ref{tab:gpu-hours} reports measured elapsed time from each neural run's saved \texttt{runtime\_seconds}. Because each run used one Tesla T4, one elapsed GPU hour equals one hour for which a T4 was assigned to that run. The values include training and validation within each run, not just GPU computation. The deterministic majority baselines are excluded because they do not train a neural network.
+
+\begin{table}[H]
+\centering
+\caption{Measured Tesla T4 time for the controlled validation study.}
+\label{tab:gpu-hours}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Experiment stage} & \textbf{Neural runs} & \textbf{Minutes} & \textbf{GPU hours}\\ \midrule
+Learning-rate selection & 18 & 130.3 & 2.172\\
+Main seed confirmation & 12 & 87.9 & 1.466\\
+Augmentation LR selection & 3 & 48.2 & 0.803\\
+Augmentation seed confirmation & 2 & 31.9 & 0.532\\ \midrule
+\textbf{Total} & \textbf{35} & \textbf{298.4} & \textbf{4.973}\\ \bottomrule
+\end{tabular}
+\end{table}
 
 \section{Experiments}
 \subsection{Setup and baselines}
@@ -142,12 +158,36 @@ Proposal policy & 0.001 & $\mathbf{0.981503\pm0.000674}$ & $\mathbf{0.980110\pm0
 \end{tabularx}
 \end{table}
 
-\subsection{Per-class and error analysis}
-Table~\ref{tab:class} reports the frozen headline configuration's class metrics with support and prevalence. Platelet and eosinophil have the highest mean F1. Immature granulocytes have the lowest mean precision, recall, and F1. This weakness is not explained by prevalence alone: the class represents 16.94\% of validation, close to the larger classes. The saved outputs do not establish whether morphology, label ambiguity, shared model bias, or another factor causes the difference.
+Table~\ref{tab:selected-settings} summarizes the settings used for the selected model. These settings were fixed before the final test evaluation.
 
 \begin{table}[H]
 \centering
-\caption{Headline per-class validation metrics. Values are mean $\pm$ sample SD across seeds; support and prevalence are fixed because all seeds evaluate the same split.}
+\caption{Settings for the selected model.}
+\label{tab:selected-settings}
+\small
+\begin{tabularx}{\linewidth}{@{}L{.27\linewidth}Y@{}}
+\toprule
+\textbf{Setting} & \textbf{Selected value}\\ \midrule
+Model and training method & ResNet-18; ImageNet initialization; all layers fine-tuned\\
+Training data & All 11,959 official training images\\
+Input processing & Resize once from $28\times28$ to $224\times224$; tensor conversion; ImageNet normalization\\
+Training augmentation & Random horizontal flip, random vertical flip, and random rotation up to $\pm15^\circ$\\
+Loss and optimizer & Cross-entropy and AdamW\\
+Learning-rate schedule & Initial LR 0.001 with cosine decay\\
+Weight decay & 0.0001\\
+Training budget & 20 epochs; batch size 64\\
+Seeds & 42, 123, and 2026\\
+Model selection & Highest validation macro-F1; reload \texttt{best\_model.pt} for reporting and test inference\\
+Validation data & All 1,712 official validation images; no random augmentation\\ \bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Per-class and error analysis}
+Table~\ref{tab:class} reports the selected configuration's class metrics with support and prevalence. Platelet and eosinophil have the highest mean F1. Immature granulocytes have the lowest mean recall and F1, while monocytes have the lowest mean precision. For immature granulocytes, mean validation recall is 0.9425 across three seeds (seed SD 0.0072; paired image-bootstrap 95\% interval [0.9184, 0.9644]; $n=290$ images). The low recall and F1 for immature granulocytes are not explained by prevalence alone: the class represents 16.94\% of validation, close to the larger classes. The saved outputs do not establish whether morphology, label ambiguity, shared model bias, or another factor causes the difference.
+
+\begin{table}[H]
+\centering
+\caption{Per-class validation metrics for the selected configuration. Values are mean $\pm$ sample SD across seeds; support and prevalence are fixed because all seeds evaluate the same split.}
 \label{tab:class}
 \scriptsize
 \begin{tabularx}{\linewidth}{@{}Yrrlll@{}}
@@ -176,41 +216,41 @@ Platelet & 235 & 13.73\% & $0.9986\pm0.0024$ & $1.0000\pm0.0000$ & $\mathbf{0.99
 \includegraphics[width=\linewidth]{assets/headline_per_class_metrics.png}
 \caption{Per-class mean $\pm$ sample SD.}
 \end{subfigure}
-\caption{Headline validation diagnostics pooled or aggregated across three seeds. Pooled confusion counts are three evaluations of the same 1,712 examples, not 5,136 independent samples.}
+\caption{Validation diagnostics for the selected configuration, pooled or aggregated across three seeds. Pooled confusion counts are three evaluations of the same 1,712 examples, not 5,136 independent samples.}
 \label{fig:class}
 \end{figure}
 
-Across three headline evaluations, 95 error records correspond to only 49 unique validation positions (Table~\ref{tab:errors}). Immature granulocytes are the truth or prediction in 80 records. The largest unordered pair is immature granulocytes--neutrophil, followed by immature granulocytes--monocyte. More than half of the unique erroneous positions fail in at least two seeds, and all 18 positions missed by every seed receive the same incorrect label in all three runs. This persistence motivates qualitative review but does not prove incorrect annotations.
+The three models, trained with seeds 42, 123, and 2026, made 33, 31, and 31 incorrect validation predictions, respectively. This gives 95 incorrect predictions in total. However, the models often misclassified the same images. After counting each image only once, 49 different validation images were misclassified (Table~\ref{tab:errors}). Of these, 28 were misclassified by at least two models, including 18 misclassified by all three. All 18 received the same incorrect class from every model. Immature granulocytes were the true or predicted class in 80 of the 95 incorrect predictions. The most common class pair was immature granulocytes--neutrophil, followed by immature granulocytes--monocyte. These repeated errors motivate qualitative review but do not prove that the labels are incorrect.
 
 \begin{table}[H]
 \centering
-\caption{Headline validation error summary. Seed-pooled records reuse the same validation examples.}
+\caption{Validation error summary for the selected configuration. The same 1,712 images were evaluated by each of the three models.}
 \label{tab:errors}
 \small
 \begin{tabularx}{\linewidth}{@{}Yrr@{}}
 \toprule
 \textbf{Quantity} & \textbf{Count} & \textbf{Share}\\ \midrule
-All error records & 95 & 100.0\%\\
-Unique erroneous positions & 49 & ---\\
-Positions erroneous in all three seeds & 18 & 36.7\% of unique positions\\
-Positions erroneous in at least two seeds & 28 & 57.1\% of unique positions\\
-Records involving immature granulocytes & 80 & 84.2\% of records\\
-Immature granulocytes $\leftrightarrow$ neutrophil & 26 & 27.4\% of records\\
-Immature granulocytes $\leftrightarrow$ monocyte & 23 & 24.2\% of records\\
-Immature granulocytes $\leftrightarrow$ basophil & 14 & 14.7\% of records\\ \bottomrule
+Incorrect predictions across three models & 95 & 100.0\%\\
+Different images misclassified & 49 & ---\\
+Images misclassified by all three models & 18 & 36.7\% of 49 images\\
+Images misclassified by at least two models & 28 & 57.1\% of 49 images\\
+Incorrect predictions involving immature granulocytes & 80 & 84.2\% of predictions\\
+Immature granulocytes $\leftrightarrow$ neutrophil & 26 & 27.4\% of predictions\\
+Immature granulocytes $\leftrightarrow$ monocyte & 23 & 24.2\% of predictions\\
+Immature granulocytes $\leftrightarrow$ basophil & 14 & 14.7\% of predictions\\ \bottomrule
 \end{tabularx}
 \end{table}
 
-Confidence separates the groups imperfectly. Correct prediction records have mean confidence 0.9884, whereas incorrect records have mean 0.8166. Nevertheless, 38/95 errors have confidence at least 0.90 and 11/95 at least 0.99 (Table~\ref{tab:confidence}). Therefore confidence is not a safety guarantee. These distributions are descriptive and are not a formal calibration assessment.
+Here, confidence is the probability that the model assigns to its predicted class. On average, the models gave 98.84\% confidence to correct predictions and 81.66\% confidence to incorrect predictions. However, high confidence did not always mean that a prediction was correct. Of the 95 incorrect predictions, 38 were made with at least 90\% confidence and 11 with at least 99\% confidence (Table~\ref{tab:confidence}). Therefore, model confidence alone cannot be used to decide whether a prediction is reliable. We compare the confidence values of correct and incorrect predictions, but we do not test whether the probabilities are well calibrated.
 
 \begin{table}[H]
 \centering
-\caption{Predicted-class confidence for headline validation prediction records.}
+\caption{Confidence assigned to correct and incorrect validation predictions by the selected models.}
 \label{tab:confidence}
 \small
 \begin{tabular}{@{}lrrr@{}}
 \toprule
-\textbf{Group or threshold} & \textbf{Records} & \textbf{Mean} & \textbf{Median / share}\\ \midrule
+\textbf{Prediction group} & \textbf{Predictions} & \textbf{Mean confidence} & \textbf{Median / share}\\ \midrule
 Correct predictions & 5,041 & 0.9884 & 0.99996\\
 Incorrect predictions & 95 & 0.8166 & 0.8429\\
 Incorrect, confidence $\geq0.90$ & 38 & --- & 40.0\%\\
@@ -222,7 +262,7 @@ Incorrect, confidence $\geq0.99$ & 11 & --- & 11.6\%\\ \bottomrule
 \begin{figure}[H]
 \centering
 \includegraphics[width=.73\linewidth]{assets/headline_confidence_correct_vs_error.png}
-\caption{Density of predicted-class probability for correct and incorrect headline validation records pooled across three seeds. Some incorrect predictions remain highly confident.}
+\caption{Confidence assigned to correct and incorrect validation predictions by the three selected models. Some incorrect predictions received high confidence.}
 \label{fig:confidence}
 \end{figure}
 
@@ -244,24 +284,19 @@ Before using the test split, we fixed the final configuration: full-data ImageNe
 \end{tabular}
 \end{table}
 
-The mean test macro-F1 is 0.005905 lower than the validation result for the same configuration. This small drop shows why we report validation and test results separately. The result measures performance on BloodMNIST only and does not show that the model is suitable for clinical use.
+Across the three seeds, the main test macro-F1 is 0.974205 (seed SD 0.001959; paired image-bootstrap 95\% interval [0.969480, 0.978690]; $n=3{,}421$ test images). The mean is 0.005905 lower than the validation result for the same configuration. The validation mean, 0.980110, lies above this test interval, although the interval estimates test-image sampling uncertainty rather than every source of uncertainty. The result measures performance on BloodMNIST only and does not show that the model is suitable for clinical use.
 
 \section{Discussion and Limitations}
 The results support three main conclusions. First, fine-tuning performs better than the frozen linear probe with both 1\% and 100\% of the training data. Second, every strategy improves with more training data, while scratch training is especially unstable with only 120 images. Third, the selected augmented fine-tuning model gives the best validation result. However, the augmented and unaugmented models use different selected learning rates, so we cannot attribute the full difference to augmentation alone. The error analysis also shows that strong overall results can hide repeated, high-confidence mistakes, especially for immature granulocytes.
 
 There are several limitations. We used validation data for learning-rate, checkpoint, strategy, and augmentation selection, so the validation results are expected to be optimistic. The separate test result gives a fairer final estimate, but it still comes from one benchmark dataset. Three seeds show some training variation but cannot cover every possible run. The source images are only $28\times28$, and resizing cannot recover missing detail. We also do not have patient identifiers to check subject overlap independently.
 
-Most importantly, BloodMNIST does not represent every laboratory, population, microscope, stain, or preparation method. The final test result therefore shows benchmark performance, not clinical validity. The model would need external testing, calibration, robustness checks, and user studies before any practical medical use.
 
 \section{Responsible Use and AI-Tool Declaration}
 BloodMNIST is used for attributed educational research under CC BY 4.0~\cite{medmnistlicense}. People could be affected if a benchmark classifier were mistaken for a diagnostic tool, especially when morphologically related classes are confused with high confidence. The model must not be used for diagnosis, treatment, triage, autonomous review, or any patient-care decision. Demonstrations must identify outputs as model predictions on a curated benchmark and must not imply clinical approval.
 
-AI tools were used for code assistance, debugging, evidence checks, quantitative analysis, documentation review, and language drafting. ChatGPT-assisted work was already declared in the approved progress report. OpenCode coding-agent assistance was used to inspect the repository, implement and verify the artifact-driven analysis workflow, check calculations against saved evidence, and draft this report. The authors remain responsible for executing the experiments, checking provenance and calculations, validating all claims and references, understanding submitted code, and editing the final text. \pending{Team members must confirm that this is the complete AI-tool list and add any other tool, model, or purpose used before submission.}
+AI tools were used for code assistance, debugging, evidence checks, quantitative analysis, documentation review, and language drafting. ChatGPT-assisted work was already declared in the approved progress report. OpenCode coding-agent assistance was used to inspect the repository, implement and verify the artifact-driven analysis workflow, check calculations against saved evidence, and draft this report. The authors remain responsible for executing the experiments, checking provenance and calculations, validating all claims and references, understanding submitted code, and editing the final text.
 
-\section{Contribution Statement}
-\pending{Kaung Min Khant: replace this marker with one paragraph in Kaung Min Khant's own words describing specific contributions to data preparation, implementation, experiments, analysis, report writing, and demonstration preparation.}
-
-\pending{Padamyar Khin: replace this marker with one paragraph in Padamyar Khin's own words describing specific contributions to data preparation, implementation, experiments, analysis, report writing, and demonstration preparation.}
 
 \clearpage
 \begin{thebibliography}{9}
@@ -339,9 +374,5 @@ Proposal & Resize; random horizontal and vertical flips; random rotation up to $
 \end{tabularx}
 \end{table}
 
-\subsection{Evidence and reproduction}
-The sole execution interface is \texttt{notebooks/colab\_run.ipynb}. The notebook preserves every completed validation matrix, records source commits in run evidence, and has no active training configurations after validation completion. Derived validation evidence is in \texttt{runs/validation-analysis.zip}; its SHA-256 is \texttt{be1605f80280b8f4608f5d7c7b03af87f2856db9bec6c2de762071790fd338bd}. The package contains the included-run table, seven-condition summary, seed-level and aggregate per-class tables, headline error records, source archive hashes, and the figures used here. Its manifest retains validation-only scope and \texttt{test\_evaluated: false}.
-
-The final-test evidence is in \texttt{runs/khin-test-run.zip}; its SHA-256 is \texttt{d580469876aa3af5}\allowbreak\texttt{2b83a729b3295a93}\allowbreak\texttt{3b24951dd1069659}\allowbreak\texttt{b24878550699ef08}. It contains the test metrics, predictions, probabilities, dataset identity, and checkpoint details. The test run used source commit \texttt{5e0369ed7e3a3062b601434f2b72243c054dc5a8}. The original run archives retain the three selected \texttt{best\_model.pt} checkpoints, and \texttt{docs/final\_test\_config.json} records their checksums. Reproduction instructions are in the repository README and final-test plan.
 
 \end{document}

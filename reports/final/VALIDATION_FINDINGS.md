@@ -69,7 +69,7 @@ The full-data conditions also showed much smaller seed spread. This pattern is c
 
 **Figure 1.** Validation macro-F1 mean ± sample SD for the seven selected conditions across seeds 42, 123, and 2026. The 1% condition uses a fixed 120-image training membership; every condition evaluates the same 1,712 official validation examples.
 
-## 4. Augmentation comparison and frozen validation headline
+## 4. Augmentation comparison and selected validation configuration
 
 | Fine-tuning condition | Selected LR | Accuracy | Macro-F1 | Macro OvR ROC-AUC |
 |---|---:|---:|---:|---:|
@@ -80,9 +80,9 @@ The selected proposal-policy configuration exceeded the selected no-augmentation
 
 This is **not a pure same-learning-rate estimate of augmentation's isolated effect**. The no-augmentation and proposal arms used independently selected learning rates, 0.0001 and 0.001. The defensible conclusion is that the selected proposal-policy configuration achieved the higher three-seed mean validation macro-F1 under the frozen protocol.
 
-The frozen validation headline is therefore: 100%-data ImageNet-initialized ResNet-18 full fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. Its validation results are accuracy 0.981503 ± 0.000674, macro-F1 0.980110 ± 0.000557, and macro OvR ROC-AUC 0.999440 ± 0.000124.
+The selected validation configuration is therefore: 100%-data ImageNet-initialized ResNet-18 full fine-tuning, proposal augmentation, LR 0.001, weight decay 0.0001, batch size 64, 20 epochs, and seeds 42/123/2026. Its validation results are accuracy 0.981503 ± 0.000674, macro-F1 0.980110 ± 0.000557, and macro OvR ROC-AUC 0.999440 ± 0.000124.
 
-## 5. Headline per-class results
+## 5. Per-class results for the selected configuration
 
 Support and prevalence are fixed because every seed evaluates the same validation split.
 
@@ -97,15 +97,15 @@ Support and prevalence are fixed because every seed evaluates the same validatio
 | Neutrophil | 333 | 19.45% | 0.9792 ± 0.0050 | 0.9900 ± 0.0017 | 0.9846 ± 0.0022 |
 | Platelet | 235 | 13.73% | 0.9986 ± 0.0024 | 1.0000 ± 0.0000 | **0.9993 ± 0.0012** |
 
-Platelet was strongest by mean F1, with recall 1.0000 in every seed. Eosinophil was similarly strong, with precision 1.0000 in every seed. Immature granulocytes were the clearest weak point: this class had the lowest mean precision, recall, and F1. Monocyte and basophil had the next-lowest mean F1 values, 0.9677 and 0.9687. These are descriptive validation-set differences; the evidence does not determine whether morphology, labels, prevalence, or another factor caused the ordering.
+Platelet was strongest by mean F1, with recall 1.0000 in every seed. Eosinophil was similarly strong, with precision 1.0000 in every seed. Immature granulocytes had the lowest mean recall and F1, while monocytes had the lowest mean precision. Monocyte and basophil had the next-lowest mean F1 values, 0.9677 and 0.9687. These are descriptive validation-set differences; the evidence does not determine whether morphology, labels, prevalence, or another factor caused the ordering.
 
-![Headline per-class metrics](assets/headline_per_class_metrics.png)
+![Per-class metrics for the selected configuration](assets/headline_per_class_metrics.png)
 
-**Figure 2.** Per-class precision, recall, and F1 mean ± sample SD for the three headline validation runs. Canonical class names remain authoritative; concise aliases are used only for display.
+**Figure 2.** Per-class precision, recall, and F1 mean ± sample SD for the three selected-model validation runs. Canonical class names remain authoritative; concise aliases are used only for display.
 
 ## 6. Confusion and repeated-error analysis
 
-Across the three headline evaluations there were 95 error records: 33 for seed 42, 31 for seed 123, and 31 for seed 2026. These are 5,136 prediction records over **three evaluations of the same 1,712 examples**, not 5,136 independent samples.
+The models trained with seeds 42, 123, and 2026 made 33, 31, and 31 incorrect validation predictions, respectively, giving 95 incorrect predictions in total. Because all three models evaluated the same 1,712 images, the same image could appear among the errors more than once.
 
 ### 6.1 Dominant class-pair confusions
 
@@ -120,19 +120,19 @@ Across the three headline evaluations there were 95 error records: 33 for seed 4
 
 The top three pairs account for 63/95 errors (66.3%). Overall, 80/95 error records (84.2%) involve immature granulocytes as the true or predicted class. The largest directional confusions are immature granulocytes → neutrophil (19), immature granulocytes → monocyte (13), monocyte → immature granulocytes (10), immature granulocytes → basophil (9), and neutrophil → immature granulocytes (7). Of the immature-granulocyte-related records, 50 are true immature granulocytes assigned elsewhere and 30 are other classes assigned to immature granulocytes.
 
-![Headline normalized confusion matrix](assets/headline_confusion_normalized.png)
+![Normalized confusion matrix for the selected configuration](assets/headline_confusion_normalized.png)
 
-**Figure 3.** Row-normalized headline validation confusion matrix pooled across three seeds. Rows are true classes and columns are predicted classes. Pooling is descriptive: each seed evaluates the same 1,712 examples.
+**Figure 3.** Row-normalized validation confusion matrix for the selected configuration pooled across three seeds. Rows are true classes and columns are predicted classes. Pooling is descriptive: each seed evaluates the same 1,712 examples.
 
 ### 6.2 Persistent errors
 
-The 95 error records correspond to 49 unique validation positions:
+After counting each image only once, the 95 incorrect predictions correspond to 49 different validation images:
 
 - 18 positions were wrong in all three seeds;
 - 10 were wrong in two seeds;
 - 21 were wrong in one seed.
 
-Thus, 28/49 unique erroneous positions (57.1%) failed in at least two seeds, accounting for 74/95 error records (77.9%). All 18 examples missed in every seed received the same incorrect class label in all three runs. Examples include:
+Thus, 28 of the 49 images (57.1%) were misclassified by at least two models, accounting for 74 of the 95 incorrect predictions (77.9%). All 18 images misclassified by every model received the same incorrect class label from all three. Examples include:
 
 | Validation position | Repeated error | Confidence range across erroneous runs |
 |---:|---|---:|
@@ -155,15 +155,15 @@ Across the 95 incorrect predictions, predicted-class confidence had mean 0.8166,
 - 23/95 (24.2%) had confidence at least 0.95;
 - 11/95 (11.6%) had confidence at least 0.99.
 
-Across 5,041 correct prediction records, mean confidence was 0.9884 and median confidence was 0.99996. Correct predictions were generally more confident, but confidence alone did not reliably identify correctness because some errors were near-certain. This is a score-distribution analysis, not a formal calibration study; no claim about calibrated probability should be made.
+Here, confidence is the probability that a model assigns to its predicted class. Across 5,041 correct predictions, mean confidence was 0.9884 and median confidence was 0.99996. Correct predictions generally received higher confidence, but some incorrect predictions also received very high confidence. Therefore, confidence alone did not reliably show whether a prediction was correct. This comparison does not test whether the reported probabilities are well calibrated.
 
-![Headline confidence distributions](assets/headline_confidence_correct_vs_error.png)
+![Confidence distributions for the selected configuration](assets/headline_confidence_correct_vs_error.png)
 
-**Figure 4.** Density histograms of predicted-class probability for correct and incorrect headline validation predictions pooled across three seeds. Some incorrect predictions remain highly confident.
+**Figure 4.** Density histograms of predicted-class probability for correct and incorrect selected-model validation predictions pooled across three seeds. Some incorrect predictions remain highly confident.
 
 ## 8. Limitations and responsible interpretation
 
-1. **Validation selection versus final test.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and detailed error analysis. A separate one-time Stage D reading now provides final-test metrics for the frozen headline checkpoints, but it does not remove benchmark-specific or deployment limitations.
+1. **Validation selection versus final test.** Validation was used for LR selection, checkpoint selection, strategy selection, augmentation selection, and detailed error analysis. A separate one-time Stage D reading now provides final-test metrics for the frozen selected-model checkpoints, but it does not remove benchmark-specific or deployment limitations.
 2. **Repeated validation observations.** Seed-pooled counts reuse the same 1,712 examples and are not independent observations.
 3. **Small seed sample.** Means and sample SDs use three prespecified seeds; they do not characterize all training randomness.
 4. **Augmentation and LR are coupled.** The two augmentation arms use separately selected LRs, so their difference is not an isolated augmentation effect.
@@ -180,7 +180,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 - “Across seeds 42, 123, and 2026, full-data fine-tuning achieved the highest mean validation macro-F1 among the three unaugmented strategies.”
 - “The selected proposal-augmentation configuration achieved validation macro-F1 0.980110 ± 0.000557, compared with 0.971710 ± 0.002340 for the selected no-augmentation configuration.”
 - “The augmentation configurations used independently selected learning rates, so this is not an augmentation-only causal estimate.”
-- “Immature granulocytes had the lowest headline per-class recall and F1, and 84.2% of pooled error records involved that class as truth or prediction.”
+- “Immature granulocytes had the lowest per-class recall and F1 for the selected configuration, and 84.2% of pooled error records involved that class as truth or prediction.”
 - “Some validation errors were repeated across all three seeds and assigned confidence above 0.99.”
 
 ### Unsupported or prohibited claims
@@ -205,7 +205,7 @@ Across 5,041 correct prediction records, mean confidence was 0.9884 and median c
 
 ## 10. Final Stage D test evidence
 
-The frozen headline checkpoints were evaluated once on all 3,421 official BloodMNIST test examples. Stage D performed inference only and records `training_performed: false` and `checkpoint_selection_performed: false`.
+The frozen selected-model checkpoints were evaluated once on all 3,421 official BloodMNIST test examples. Stage D performed inference only and records `training_performed: false` and `checkpoint_selection_performed: false`.
 
 | Seed | Accuracy | Macro-F1 | Macro OvR ROC-AUC |
 |---:|---:|---:|---:|
@@ -224,7 +224,7 @@ The reviewed archive is `runs/khin-test-run.zip`, SHA-256 `d580469876aa3af52b83a
 | Included run IDs, commits, and hashes | `runs/validation-analysis/included_runs.csv` |
 | Seed-level per-class metrics | `runs/validation-analysis/per_class_seed_metrics.csv` |
 | Three-seed per-class means and SDs | `runs/validation-analysis/per_class_summary.csv` |
-| Headline error records and confidence fields | `runs/validation-analysis/headline_validation_errors.csv` |
+| Selected-model error records and confidence fields | `runs/validation-analysis/headline_validation_errors.csv` |
 | Analysis scope and checkpoint semantics | `runs/validation-analysis/analysis_manifest.json` |
 | Main comparison figure | `runs/validation-analysis/figures/selected_conditions_macro_f1.png` |
 | Confusion figures | `runs/validation-analysis/figures/headline_confusion_counts.png`, `headline_confusion_normalized.png` |

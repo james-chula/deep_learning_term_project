@@ -988,8 +988,8 @@ def save_validation_analysis_package(
         where=row_totals != 0,
     )
     for matrix, title, filename, fmt in [
-        (pooled_counts, "Headline validation confusion matrix (3-seed pooled counts)", "headline_confusion_counts.png", "d"),
-        (pooled_normalized, "Headline validation confusion matrix (3-seed row-normalized)", "headline_confusion_normalized.png", ".2f"),
+        (pooled_counts, "Selected-model validation confusion matrix (3-seed pooled counts)", "headline_confusion_counts.png", "d"),
+        (pooled_normalized, "Selected-model validation confusion matrix (3-seed row-normalized)", "headline_confusion_normalized.png", ".2f"),
     ]:
         figure, axis = plt.subplots(figsize=(10, 8))
         image = axis.imshow(matrix, cmap="Blues", vmin=0, vmax=None if fmt == "d" else 1)
@@ -1026,7 +1026,7 @@ def save_validation_analysis_package(
             capsize=3,
             label=label,
         )
-    axis.set(ylim=(0, 1.02), ylabel="Validation score (mean ± sample SD)", title="Headline per-class validation metrics across three seeds")
+    axis.set(ylim=(0, 1.02), ylabel="Validation score (mean ± sample SD)", title="Selected-model per-class validation metrics across three seeds")
     axis.set_xticks(positions, plot_names, rotation=45, ha="right")
     axis.legend()
     figure.tight_layout()
@@ -1064,7 +1064,7 @@ def save_validation_analysis_package(
         bins = np.linspace(0, 1, 21)
         axis.hist(confidence_correct, bins=bins, alpha=0.65, label="Correct", density=True)
         axis.hist(confidence_errors, bins=bins, alpha=0.65, label="Incorrect", density=True)
-        axis.set(xlabel="Predicted-class probability", ylabel="Density", title="Headline validation confidence across three seeds")
+        axis.set(xlabel="Predicted-class probability", ylabel="Density", title="Selected-model validation confidence across three seeds")
         axis.legend()
         figure.tight_layout()
         figure.savefig(figures / "headline_confidence_correct_vs_error.png", dpi=150)
