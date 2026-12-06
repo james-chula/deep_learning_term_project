@@ -4,6 +4,7 @@ from pathlib import Path
 import unittest
 import sys
 import types
+from typing import Any
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +15,10 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         return (ROOT / name).read_text(encoding="utf-8")
 
     def test_active_files_compile(self):
-        for name in ["config.py", "data.py", "model.py", "train.py", "run_experiment.py", "src/bloodmnist_baselines/data.py"]:
+        for name in [
+            "config.py", "data.py", "demo.py", "model.py", "train.py",
+            "run_experiment.py", "src/bloodmnist_baselines/data.py",
+        ]:
             ast.parse(self.read(name), filename=name)
 
     def test_three_modes_and_locked_test_policy(self):
@@ -170,6 +174,8 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.name == "save_validation_outputs"
         )
         save_outputs_source = ast.get_source_segment(source, save_outputs)
+        if save_outputs_source is None:
+            self.fail("Could not recover save_validation_outputs source.")
         for derived_field in [
             '"mistake_positions":', '"logits":', '"per_example_losses":',
             '"confidence":', '"prediction_margin":', '"predictive_entropy":',
@@ -232,6 +238,46 @@ class SimpleWorkflowStaticTests(unittest.TestCase):
         self.assertIn("display_class_name(truth, class_names)", source)
         self.assertIn("display_class_name(predicted, class_names)", source)
 
+    def test_demo_notebook_is_verified_inference_only(self):
+        source = self.read("demo.py")
+        notebook = json.loads((ROOT / "notebooks/run_demo.ipynb").read_text(encoding="utf-8"))
+        text = "\n".join("".join(cell.get("source", [])) for cell in notebook["cells"])
+        self.assertEqual(notebook["nbformat"], 4)
+        for expected in [
+            "DEMO_ARCHIVE_SHA256", "DEMO_CHECKPOINT_SHA256", "weights_only=True",
+            'checkpoint.get("epoch") != DEMO_BEST_EPOCH', "strict=True", "model.eval()",
+            "torch.inference_mode()", "transforms.Resize((IMAGE_SIZE, IMAGE_SIZE))",
+            "transforms.Normalize(",
+        ]:
+            self.assertIn(expected, source)
+        self.assertNotIn("DataLoader", source)
+        self.assertNotIn("optimizer", source.lower())
+        self.assertIn("load_verified_demo_model", text)
+        self.assertIn("build_validation_gallery", text)
+        self.assertIn("AUDIENCE_CHOICE", text)
+        self.assertIn("True labels are hidden", text)
+        self.assertIn("True class:", text)
+        self.assertIn("predict_image", text)
+        self.assertIn("not a medical diagnostic system", text)
+        self.assertIn("does not train, tune, select a checkpoint, load test data", text)
+        self.assertNotIn("open_uploaded_image", text)
+        self.assertNotIn("get_final_test_loader", text)
+        self.assertNotIn("train_neural_mode", text)
+
+    def test_demo_gallery_is_validation_only_and_balanced(self):
+        demo = self.read("demo.py")
+        provider = self.read("src/bloodmnist_baselines/data.py")
+        self.assertIn("def build_validation_gallery", demo)
+        self.assertIn("GALLERY_PER_CLASS = 2", demo)
+        self.assertIn("manual_seed(seed)", demo)
+        self.assertIn("test_policy", demo)
+        gallery_provider = provider.split("def build_demo_validation_dataset", 1)[1].split(
+            "def build_final_test_dataset", 1
+        )[0]
+        self.assertIn('split="val"', gallery_provider)
+        self.assertNotIn('split="test"', gallery_provider)
+        self.assertIn('"test_policy": "locked_not_loaded"', gallery_provider)
+
 
 class ProviderAuditValidationTests(unittest.TestCase):
     @classmethod
@@ -239,17 +285,17 @@ class ProviderAuditValidationTests(unittest.TestCase):
         manifest = json.loads((ROOT / "artifacts/data_audit/audit_manifest.json").read_text(encoding="utf-8"))
         labels = {str(key): value for key, value in manifest["class_mapping"].items()}
         labels["3"] = labels["3"].replace("granulocytes (", "granulocytes(")
-        medmnist = types.ModuleType("medmnist")
+        medmnist: Any = types.ModuleType("medmnist")
         medmnist.BloodMNIST = type("BloodMNIST", (), {})
         medmnist.INFO = {"bloodmnist": {"label": labels}}
         torch = types.ModuleType("torch")
         torch_utils = types.ModuleType("torch.utils")
-        torch_data = types.ModuleType("torch.utils.data")
+        torch_data: Any = types.ModuleType("torch.utils.data")
         torch_data.Dataset = type("Dataset", (), {})
         torch_data.Subset = type("Subset", (), {})
         modules = {"medmnist": medmnist, "torch": torch, "torch.utils": torch_utils, "torch.utils.data": torch_data}
         with patch.dict(sys.modules, modules):
-            from bloodmnist_baselines import data as provider_data
+            from bloodmnist_baselines import data as provider_data  # pyright: ignore[reportMissingImports]
         cls.provider_data = provider_data
         cls.upstream = dict(provider_data.CLASS_NAMES)
 

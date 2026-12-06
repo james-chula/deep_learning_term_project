@@ -17,7 +17,7 @@ The execution sequence is:
 device/provenance gate -> seed -> train/validation data -> selected mode -> validation -> save evidence
 ```
 
-The notebook is the sole execution interface. It may select CPU for explicitly identified pilot/debug runs; reviewed GPU evidence requires and records a T4.
+`notebooks/colab_run.ipynb` is the sole experiment training, validation, and final-evaluation interface. It may select CPU for explicitly identified pilot/debug runs; reviewed GPU evidence requires and records a T4. The separate `notebooks/run_demo.ipynb` performs only verified single-image inference from a label-hidden official-validation gallery, keeps test data locked, and never creates experiment evidence.
 
 ## Modes
 

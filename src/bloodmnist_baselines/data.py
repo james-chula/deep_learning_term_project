@@ -33,6 +33,14 @@ class ProviderDatasets:
 
 
 @dataclass(frozen=True)
+class DemoValidationDataset:
+    """Official validation images exposed only for the inference demo gallery."""
+
+    val: Dataset
+    metadata: dict[str, Any]
+
+
+@dataclass(frozen=True)
 class FinalTestDataset:
     """Official test dataset exposed only to the frozen Stage D workflow."""
 
@@ -82,7 +90,10 @@ def _audit(path: str | Path) -> tuple[dict[str, Any], str]:
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"Audit manifest not found: {path}")
-    manifest = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Audit manifest is unreadable or invalid: {path}") from error
     if manifest.get("dataset_flag") != "bloodmnist":
         raise ValueError("Audit manifest must identify BloodMNIST.")
     if manifest.get("official_28px_archive_md5") != EXPECTED_ARCHIVE_MD5:
@@ -106,7 +117,7 @@ def _fixed_train_subset(train: Dataset, subset_manifest_path: str | Path, audit:
             raise ValueError("Subset manifest is not bound to the official training split.")
         if len(indices) != int(audit["subset_size"]) or len(np.unique(indices)) != len(indices):
             raise ValueError("Subset membership differs from the audited fixed subset.")
-        if indices.size == 0 or indices.min() < 0 or indices.max() >= len(train):
+        if indices.size == 0 or indices.min() < 0 or indices.max() >= len(train):  # pyright: ignore[reportArgumentType]
             raise ValueError("Subset indices are outside official training bounds.")
     return Subset(train, indices.tolist()), _sha256(subset_path)
 
@@ -157,6 +168,34 @@ def build_provider_datasets(*, audit_manifest_path, image_size, train_transform,
     metadata["train_examples"] = len(train)
     metadata["validation_examples"] = len(val)
     return ProviderDatasets(train=train, val=val, metadata=metadata)
+
+
+def build_demo_validation_dataset(*, audit_manifest_path) -> DemoValidationDataset:
+    """Construct raw official validation images for the audience-choice demo only."""
+    audit, audit_sha = _audit(audit_manifest_path)
+    root = Path(os.environ.get("MEDMNIST_DATA_ROOT", ".data/medmnist"))
+    root.mkdir(parents=True, exist_ok=True)
+    val: Dataset = BloodMNIST(
+        split="val", root=str(root), size=28, download=True, transform=None
+    )
+    if len(val) != EXPECTED_SPLIT_COUNTS["val"]:
+        raise ValueError("Provider returned an unexpected official validation count.")
+    archive = root / "bloodmnist.npz"
+    if not archive.is_file() or _md5(archive) != EXPECTED_ARCHIVE_MD5:
+        raise ValueError("Demo requires the verified official BloodMNIST archive.")
+    metadata: dict[str, Any] = {
+        "dataset_flag": "bloodmnist",
+        "archive_size": 28,
+        "validation_examples": len(val),
+        "test_policy": "locked_not_loaded",
+        "audit_manifest_path": str(audit_manifest_path),
+        "audit_manifest_sha256": audit_sha,
+        "source_archive_sha256": audit["source_local_sha256"],
+        "loaded_archive_sha256": _sha256(archive),
+        "loaded_archive_md5": EXPECTED_ARCHIVE_MD5,
+        "demo_scope": "validation_gallery_only",
+    }
+    return DemoValidationDataset(val=val, metadata=metadata)
 
 
 def build_final_test_dataset(*, audit_manifest_path, image_size, test_transform) -> FinalTestDataset:

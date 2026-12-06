@@ -12,7 +12,7 @@ A single procedural training and validation workflow supports:
 - `linear_probe` (ImageNet-pretrained ResNet-18, frozen backbone, trainable final layer);
 - `finetune` (ImageNet-pretrained ResNet-18, all layers trainable).
 
-Active implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. `notebooks/colab_run.ipynb` is the sole execution interface: it validates identified batch overrides and sequences the shared modular APIs for previews, execution, diagnostics, failure reporting, and evidence downloads. `run_experiment.py` exports shared APIs and has no CLI entry point.
+Active experiment implementation is root `config.py`, `data.py`, `model.py`, `train.py`, and `run_experiment.py`, with one provider at `src/bloodmnist_baselines/data.py`. `notebooks/colab_run.ipynb` is the sole training, validation, and final-evaluation interface: it validates identified batch overrides and sequences the shared modular APIs for previews, execution, diagnostics, failure reporting, and evidence downloads. `run_experiment.py` exports shared APIs and has no CLI entry point. The separate `notebooks/run_demo.ipynb` and `demo.py` provide verified single-image inference with the frozen seed-123 checkpoint and a deterministic, label-hidden official-validation gallery. They keep the test split locked, perform no training or checkpoint selection, and create no experiment evidence.
 
 The canonical shared provider API is:
 

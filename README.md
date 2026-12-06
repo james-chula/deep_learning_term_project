@@ -25,13 +25,18 @@ src/bloodmnist_baselines/data.py
                       audited train/validation provider and isolated Stage D test constructor
 notebooks/colab_run.ipynb
                       interactive Colab experiment composer and batch interface
+notebooks/run_demo.ipynb
+                      standalone verified single-image inference demonstration
+demo.py               frozen demo-checkpoint verification and inference helpers
 artifacts/data_audit/audit_manifest.json
                       dataset/split/subset audit contract
 splits/bloodmnist_train_1pct_seed2026.npz
                       fixed 1% training membership
 ```
 
-`notebooks/colab_run.ipynb` is the sole execution interface. It validates identified per-run overrides, calls the shared data/model/training/evaluation APIs stage by stage, presents previews and diagnostics, continues after per-run failures, and packages batch evidence. `CONFIG` in `config.py` supplies its defaults, while `run_experiment.py` exports shared workflow APIs and is not directly executable. The notebook may own composition and presentation logic, but safety-critical data, model, training, metric, checkpoint, and diagnostic behavior stays in the Python modules.
+`notebooks/colab_run.ipynb` is the sole experiment training, validation, and final-evaluation interface. It validates identified per-run overrides, calls the shared data/model/training/evaluation APIs stage by stage, presents previews and diagnostics, continues after per-run failures, and packages batch evidence. `CONFIG` in `config.py` supplies its defaults, while `run_experiment.py` exports shared workflow APIs and is not directly executable. The notebook may own composition and presentation logic, but safety-critical data, model, training, metric, checkpoint, and diagnostic behavior stays in the Python modules.
+
+`notebooks/run_demo.ipynb` is a separate inference-only Colab demonstration. It manually accepts the original frozen seed-123 run ZIP, verifies the pinned archive and checkpoint SHA-256 digests through `demo.py`, and displays a deterministic, class-balanced, label-hidden gallery from the official validation split for an audience member to choose from. It never loads test data and does not train, tune, select a checkpoint, or create experiment evidence.
 
 For each notebook run, select one `mode`, give a unique run/condition identity and seed, and set `use_fixed_1pct_subset` to choose the fixed 1% training condition (`True`) or the full official-training condition (`False`). Set `augmentation_policy` to `none` for the main strategy comparison or `proposal` for training-only horizontal/vertical flips and ±15° rotation. The selected data fraction and augmentation change **training only**; validation always uses the complete official validation split with deterministic preprocessing. The frozen final-run plan and LR/seed matrix are in `docs/FINAL_EXPERIMENT_PROTOCOL.md`.
 
