@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "frozen_condition": {
+    "mode": "finetune",
+    "model": "resnet18",
+    "model_initialization": "imagenet1k_v1",
+    "training_fraction": "100pct",
+    "use_fixed_1pct_subset": false,
+    "augmentation_policy": "proposal",
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "epochs": 20,
+    "batch_size": 64,
+    "image_size": 224,
+    "num_classes": 8,
+    "seeds": [
+      42,
+      123,
+      2026
+    ],
+    "checkpoint_rule": "highest_validation_macro_f1"
+  },
+  "expected_dataset": {
+    "dataset_flag": "bloodmnist",
+    "archive_size": 28,
+    "archive_md5": "7053d0359d879ad8a5505303e11de1dc",
+    "archive_sha256": "062023e186f537e26b3c21ea3b2614ddfc475e8a14825dfd20663bbb7e37bddc",
+    "test_examples": 3421
+  },
+  "checkpoints": [
+    {
+      "seed": 42,
+      "source_archive_name": "20261203T041946Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed42_finetune.zip",
+      "source_archive_sha256": "e17226fe5236414ae9d7793a30deaaedcfaadb92f6886eaf7a09d18505eef3a9",
+      "checkpoint_member": "best_model.pt",
+      "checkpoint_sha256": "2ffbc8164053781806ad89d044c32cc6ed5c7ad2e9bd70697f2bea8ac37f145c",
+      "best_epoch": 16,
+      "validation_macro_f1": 0.9794961145347605,
+      "source_commit": "dac54ae20fd82181caf1407d67881cacec959632",
+      "experiment_stage": "augmentation_confirmation",
+      "seed_role": "confirmation"
+    },
+    {
+      "seed": 123,
+      "source_archive_name": "20261203T043525Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed123_finetune.zip",
+      "source_archive_sha256": "bcd114c68eadd224a55deec29a8fcd22eee527bacddee3454557f6778e2b93c8",
+      "checkpoint_member": "best_model.pt",
+      "checkpoint_sha256": "eaf202661dbf74252346cd8ed71635063ee7758f47c4f1b60a0ee362281cf571",
+      "best_epoch": 13,
+      "validation_macro_f1": 0.9805837784598136,
+      "source_commit": "dac54ae20fd82181caf1407d67881cacec959632",
+      "experiment_stage": "augmentation_confirmation",
+      "seed_role": "confirmation"
+    },
+    {
+      "seed": 2026,
+      "source_archive_name": "20261203T034210Z_bloodmnist_finetune_100pct_proposal_lr0.001_seed2026_finetune.zip",
+      "source_archive_sha256": "023f705ec878633f3abaf4dfb3d78742d5753b093c168567b5d54edfd4e23728",
+      "checkpoint_member": "best_model.pt",
+      "checkpoint_sha256": "38d7fe919609c9586e09076ed51bfca171f555588196358b9ad40f0503863fd2",
+      "best_epoch": 17,
+      "validation_macro_f1": 0.9802493617994863,
+      "source_commit": "84f33202d63e480c4782d463c0d8c5ba58d013de",
+      "experiment_stage": "augmentation_selection",
+      "seed_role": "selection"
+    }
+  ],
+  "status": "ready_for_final_test",
+  "stage": "final_test_stage_d"
+}
